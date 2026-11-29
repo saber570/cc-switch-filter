@@ -7,7 +7,7 @@
 - 本轮上游：`cc325d987d598ff9ac16faf44e859ded4083c952`（4.0.44 及其后续 29 个提交）。
 - 完整纳入 126 个上游提交；两次上游基线之间实际差异为 515 个文件、增加 52,203 行、删除 15,473 行。
 - 在独立 worktree 的 `codex/upstream-20261129` 上以 Git merge 合并，保留两侧祖先关系；通过检查后快进本地 `switchplus-personal`。
-- 产品版本保持 1.0.2，数据库 schema 从 27 升至 29。此次不推送、不打包、不安装、不启动应用。
+- 产品版本保持 1.0.2，数据库 schema 从 27 升至 29。合并阶段不推送、不打包、不安装、不启动应用；同日后续打包和安装见末尾记录。
 
 ## 合入内容与定制适配
 
@@ -36,8 +36,26 @@
 - `cargo fmt --check`、`cargo clippy --locked --offline --all-targets -- -D warnings` 通过，零警告。
 - Git 差异空白检查通过；不存在未解决冲突。
 
-13 项忽略用例沿用原条件，涉及真实凭据、钥匙串、远程服务、备份语料或手动基准。未做真实供应商连通测试、运行中应用端到端操作、Windows/Linux 编译或安装测试，也未生成本轮 Release 可执行文件或安装包。前端构建保留大 chunk 提示，不影响构建成功。
+13 项忽略用例沿用原条件，涉及真实凭据、钥匙串、远程服务、备份语料或手动基准。合并阶段未做真实供应商连通测试、运行中应用端到端操作、Windows/Linux 编译或安装测试，也未生成本轮 Release 可执行文件或安装包。前端构建保留大 chunk 提示，不影响构建成功。
 
 ## 本地文件保护
 
 原工作区的 120 个未跟踪云同步副本未加入合并；合回前后按文件名和 SHA256 核对。测试没有停止、替换或重启正在运行的 SwitchPlus。
+
+## 同日后续：安装检查、Mac 打包及本机安装
+
+用户随后要求检查 Mac/Windows 安装，并确认没有 Windows 测试机，先完成可做的检查；再明确要求打 Mac 包、提交推送，并直接替换本机安装。以下属于后续执行结果，不代表前面的合并阶段操作。
+
+- 包源码为干净提交 `c5331d5c292dbcb9b13c41644eff98614ebfb4ab`，包含上游 `cc325d987d598ff9ac16faf44e859ded4083c952`；后续仅补充本文及维护文档，未改程序代码或版本号。
+- 使用统一入口 `pnpm build --target aarch64-apple-darwin` 构建，锁定依赖并复用本地 Cargo 缓存；前端生产构建、Rust Release、APP 和 DMG 生成通过。
+- 产物：`release/1.0.2/20261129-c5331d5c/SwitchPlus_1.0.2_aarch64_20261129_c5331d5c.dmg`。
+- DMG SHA256：`e0e3357a0dcc3ad02fa923e8f5a23bd99cef0ce68029809f1b2c002aabd92a6b`；构建元数据、安装检查和本机安装记录保存在同目录，产物目录不纳入 Git。
+- DMG 校验和只读挂载、APP 标识/版本/图标/许可证、签名完整性、系统动态库依赖、临时目录覆盖验证通过。签名会改变 Mach-O 签名数据；包内程序与编译产物的 14 个文件区段内容一致，DMG 内 APP 与用于安装的 APP 哈希一致。
+- 实际机器为 Apple 芯片 Mac，macOS 27.2.1。包架构 ARM64，最低系统标记 12.0；未实测 Intel Mac 或 macOS 12.0。
+- 包继续使用 ad hoc 签名，`codesign --verify --deep --strict` 通过，但 Gatekeeper `spctl --assess` 拒绝（退出码 3）。本机从本地构建包安装和启动成功，不代表另一台 Mac 下载后的首次启动能通过 Gatekeeper。
+- 替换前确认旧版已退出，备份旧 APP、完整 `.switchplus`、应用路径/窗口状态、SQLite 一致性副本及相关客户端配置；备份位于本机 `Library/Application Support/SwitchPlus Install Backups/20261129-164719-c5331d5c/`，未提交任何用户数据。
+- 已替换 `/Applications/SwitchPlus.app` 并启动，程序 SHA256 为 `74ad7c1a3f72cc584b571ba529febfcb706a3ff5d5b20a57130f07e5edb9559b`。实际数据库从 schema 27 升到 29，完整性检查通过，供应商、网站检测开关和已有端口均保留，客户端配置哈希未变。
+- 已观察主界面正常加载，新增 CodeBuddy/ZCode 入口和网站检测红绿点可见。启动检查窗口内无 ERROR 或 panic；19 条 WARN 均为 Codex 会话用量导入等待父会话数据，不是安装或迁移失败。
+- 旧 APP 压缩备份已解包验证哈希和签名，安装临时副本已清理。原有 120 个未跟踪文件保持原状。
+
+Windows 构建配置测试 5 项、安装器源码静态断言 13 项及两平台配置检查通过。安装身份、模板和 Cargo 依赖与此前包源码一致；缺少 WebView2 时默认需要联网下载。没有执行 Windows 编译、NSIS/PowerShell 实测或真实安装，不能据此认定 Windows 安装已通过实测。此前已有的完整合并测试结果仍适用于本包代码，本次未重复运行全量测试。
