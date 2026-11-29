@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { HoverTip } from "@/components/ui/hover-tip";
 import { cn } from "@/lib/utils";
 import type { WebsiteCheckStatus } from "@/lib/api/websiteCheck";
+import { websiteCheckDisplay } from "@/utils/websiteCheckDisplay";
 
 export function WebsiteStatusDot({
   status,
@@ -15,15 +16,13 @@ export function WebsiteStatusDot({
   onRefresh: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const checking = !error && (refreshing || !status || status.checking);
-  const stale =
-    !!status?.checkedAt && Date.now() - status.checkedAt > 11 * 60_000;
-  const available = error || stale || checking ? null : status?.available;
+  const display = websiteCheckDisplay(status, error, refreshing);
+  const checking = display === "checking";
   const label = checking
     ? t("websiteCheck.checking", { defaultValue: "网站检测中" })
-    : available === true
+    : display === "available"
       ? t("websiteCheck.available", { defaultValue: "网站可访问" })
-      : available === false
+      : display === "unavailable"
         ? t("websiteCheck.unavailable", { defaultValue: "网站不可用" })
         : t("websiteCheck.unknown", { defaultValue: "网站状态待更新" });
   const hint = (
@@ -61,9 +60,9 @@ export function WebsiteStatusDot({
           aria-hidden="true"
           className={cn(
             "h-2 w-2 rounded-full",
-            available === true
+            display === "available"
               ? "bg-success"
-              : available === false
+              : display === "unavailable"
                 ? "bg-danger"
                 : "bg-fg-3",
             checking && "animate-pulse",

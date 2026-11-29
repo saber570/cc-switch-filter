@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AppId } from "@/lib/api/types";
 import type { AppMode } from "@/types/proxy";
+import type { WebsiteCheckStatus } from "@/lib/api/websiteCheck";
 
 /** 面板文案（后端 `tray_panel::PanelTexts`），随方位一起下发。 */
 export interface PanelTexts {
@@ -24,6 +25,10 @@ export interface PanelTexts {
   durationSep: string;
   /** 可用的额度重置次数：`{count}` */
   resetCredits: string;
+  websiteChecking: string;
+  websiteAvailable: string;
+  websiteUnavailable: string;
+  websiteUnknown: string;
 }
 
 export interface PanelLink {
@@ -55,6 +60,8 @@ export interface PanelProvider {
   icon: string | null;
   iconColor: string | null;
   quota: PanelQuota | null;
+  /** Missing/null means the provider has not enabled website checks. */
+  website?: WebsiteCheckStatus | null;
 }
 
 export interface PanelRow {
@@ -70,6 +77,7 @@ export interface PanelApp {
   app: AppId;
   name: string;
   current: string | null;
+  website?: WebsiteCheckStatus | null;
   mode: string;
   modeKind: AppMode;
   header: string | null;

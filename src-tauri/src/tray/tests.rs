@@ -1701,6 +1701,57 @@ fn snapshot(app: AppType, mode: TrayMode, providers: Vec<ProviderEntry>) -> AppS
     }
 }
 
+#[test]
+fn panel_provider_rows_only_show_opted_in_website_checks() {
+    let mut enabled = Provider::with_id(
+        "on".into(),
+        "Enabled".into(),
+        serde_json::json!({}),
+        Some("https://example.com".into()),
+    );
+    enabled.meta = Some(crate::provider::ProviderMeta {
+        website_check_enabled: Some(true),
+        ..Default::default()
+    });
+    let disabled = Provider::with_id(
+        "off".into(),
+        "Disabled".into(),
+        serde_json::json!({}),
+        Some("https://example.com".into()),
+    );
+    let providers = indexmap::IndexMap::from([
+        (enabled.id.clone(), enabled),
+        (disabled.id.clone(), disabled),
+    ]);
+    let app = snapshot(
+        AppType::Claude,
+        TrayMode::Direct,
+        vec![entry("on", "Enabled"), entry("off", "Disabled")],
+    );
+    let (_, rows) = panel_rows(
+        &UsageCache::default(),
+        &WebsiteCheckSnapshot::default(),
+        &en(),
+        &app,
+        &providers,
+        now(),
+    );
+    let enabled = rows.iter().find(|row| row.id == "prov:claude:on").unwrap();
+    assert!(enabled.checked && enabled.enabled);
+    assert!(
+        enabled
+            .provider
+            .as_ref()
+            .unwrap()
+            .website
+            .as_ref()
+            .unwrap()
+            .checking
+    );
+    let disabled = rows.iter().find(|row| row.id == "prov:claude:off").unwrap();
+    assert!(disabled.provider.as_ref().unwrap().website.is_none());
+}
+
 fn model(problems: &[TrayProblem], apps: &[AppSnapshot]) -> Vec<TrayEntry> {
     let status = MenuStatus {
         problems: problems.to_vec(),

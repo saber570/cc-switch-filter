@@ -26,6 +26,7 @@ use crate::error::AppError;
 use crate::provider::Provider;
 use crate::provider_kind::ProviderKind;
 use crate::services::usage_cache::UsageCache;
+use crate::services::website_check::{WebsiteCheckSnapshot, WebsiteCheckStatus};
 use crate::store::AppState;
 
 const TEMPLATE_TYPE_OFFICIAL_SUBSCRIPTION: &str = "official_subscription";
@@ -2562,6 +2563,8 @@ pub struct PanelApp {
     pub name: &'static str,
     /// 在用那家的名字。
     pub current: Option<String>,
+    /// Current provider's opt-in website check, independent of quota/routing health.
+    pub website: Option<WebsiteCheckStatus>,
     /// 直连 / 路由 / 聚合。
     pub mode: &'static str,
     /// 同一模式的机器可读值（`direct` / `route` / `stack`），面板按它给模式名上主题色。
@@ -2620,6 +2623,7 @@ pub struct PanelProvider {
     pub icon: Option<String>,
     pub icon_color: Option<String>,
     pub quota: Option<PanelQuota>,
+    pub website: Option<WebsiteCheckStatus>,
 }
 
 fn panel_quota(
@@ -2684,6 +2688,7 @@ fn row_provider_id<'a>(id: &'a str, app: &str) -> Option<&'a str> {
 
 fn panel_rows(
     usage_cache: &UsageCache,
+    websites: &WebsiteCheckSnapshot,
     texts: &TrayTexts,
     snapshot: &AppSnapshot,
     rows: &indexmap::IndexMap<String, Provider>,
@@ -2728,6 +2733,7 @@ fn panel_rows(
                         hint: None,
                         icon: Some("google".to_string()),
                         icon_color: None,
+                        website: None,
                         quota: agy_quota_view(usage_cache, texts, provider_id)
                             .map(|view| panel_quota(texts, &view, now, None)),
                     });
@@ -2743,6 +2749,7 @@ fn panel_rows(
                         .and_then(|entry| entry.hint.clone()),
                     icon: provider.icon.clone(),
                     icon_color: provider.icon_color.clone(),
+                    website: websites.status(&snapshot.app, provider),
                     quota: cached_usage_view(
                         usage_cache,
                         texts,
@@ -2779,7 +2786,10 @@ fn panel_rows(
     (header, rows)
 }
 
-pub(crate) fn collect_panel_model(app_state: &AppState) -> Result<PanelModel, AppError> {
+pub(crate) fn collect_panel_model(
+    app_state: &AppState,
+    websites: &WebsiteCheckSnapshot,
+) -> Result<PanelModel, AppError> {
     let texts = TrayTexts::current();
     let (snapshots, status) = collect_status(app_state, &texts)?;
     let now = chrono::Local::now();
@@ -2794,7 +2804,14 @@ pub(crate) fn collect_panel_model(app_state: &AppState) -> Result<PanelModel, Ap
         } else {
             app_state.db.get_provider_rows(&snapshot.app)?.readable
         };
-        let (header, rows) = panel_rows(&app_state.usage_cache, &texts, snapshot, &providers, now);
+        let (header, rows) = panel_rows(
+            &app_state.usage_cache,
+            websites,
+            &texts,
+            snapshot,
+            &providers,
+            now,
+        );
         let credits = snapshot
             .current_id
             .as_deref()
@@ -2811,6 +2828,11 @@ pub(crate) fn collect_panel_model(app_state: &AppState) -> Result<PanelModel, Ap
             app: app.to_string(),
             name: snapshot.app.display_name(),
             current: snapshot.current().map(|p| p.name.clone()),
+            website: snapshot
+                .current_id
+                .as_ref()
+                .and_then(|id| providers.get(id))
+                .and_then(|provider| websites.status(&snapshot.app, provider)),
             mode: match snapshot.mode {
                 TrayMode::Direct if accounts => texts.header_accounts,
                 TrayMode::Direct => texts.header_direct,

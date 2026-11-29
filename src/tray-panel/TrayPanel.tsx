@@ -29,6 +29,8 @@ import { AppGlyph } from "@/components/shell/AppGlyph";
 import { ProviderIcon } from "@/components/ProviderIcon";
 import { cn } from "@/lib/utils";
 import type { AppMode } from "@/types/proxy";
+import type { WebsiteCheckStatus } from "@/lib/api/websiteCheck";
+import { websiteCheckDisplay } from "@/utils/websiteCheckDisplay";
 import {
   CHANGED_EVENT,
   HIDE_EVENT,
@@ -260,6 +262,43 @@ const MODE_TEXT: Record<AppMode, string> = {
   stack: "text-stack-text",
 };
 
+function WebsiteDot({
+  status,
+  texts,
+  now,
+  error,
+}: {
+  status: WebsiteCheckStatus | null | undefined;
+  texts: PanelTexts;
+  now: number;
+  error: boolean;
+}) {
+  if (!status) return null;
+  const display = websiteCheckDisplay(status, error, false, now);
+  const label = {
+    checking: texts.websiteChecking,
+    available: texts.websiteAvailable,
+    unavailable: texts.websiteUnavailable,
+    unknown: texts.websiteUnknown,
+  }[display];
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={[label, status.url, status.error].filter(Boolean).join("\n")}
+      className={cn(
+        "inline-block h-2 w-2 shrink-0 rounded-full",
+        display === "available"
+          ? "bg-success"
+          : display === "unavailable"
+            ? "bg-danger"
+            : "bg-fg-3",
+        display === "checking" && "animate-pulse",
+      )}
+    />
+  );
+}
+
 function AppRow({
   app,
   texts,
@@ -268,6 +307,8 @@ function AppRow({
   onHover,
   onLeave,
   onOpen,
+  now,
+  websiteError,
 }: {
   app: PanelApp;
   texts: PanelTexts;
@@ -276,6 +317,8 @@ function AppRow({
   onHover: () => void;
   onLeave: () => void;
   onOpen: () => void;
+  now: number;
+  websiteError: boolean;
 }) {
   const Chevron = side === "left" ? ChevronLeft : ChevronRight;
   return (
@@ -312,13 +355,26 @@ function AppRow({
             </span>
           )}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {app.addId ? (
             app.addText
           ) : (
             <>
-              {app.current && `${app.current} · `}
-              <span className={cn("font-medium", MODE_TEXT[app.modeKind])}>
+              {app.current && (
+                <>
+                  <span className="truncate">{app.current}</span>
+                  <WebsiteDot
+                    status={app.website}
+                    texts={texts}
+                    now={now}
+                    error={websiteError}
+                  />
+                  <span>·</span>
+                </>
+              )}
+              <span
+                className={cn("shrink-0 font-medium", MODE_TEXT[app.modeKind])}
+              >
                 {app.mode}
               </span>
             </>
@@ -353,10 +409,14 @@ function SubRow({
   row,
   texts,
   onAction,
+  now,
+  websiteError,
 }: {
   row: PanelRow;
   texts: PanelTexts;
   onAction: (id: string) => void;
+  now: number;
+  websiteError: boolean;
 }) {
   if (row.kind === "separator") {
     return (
@@ -405,8 +465,14 @@ function SubRow({
         ) : null}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[13px] font-medium">
-          {row.text}
+        <span className="flex items-center gap-1.5 text-[13px] font-medium">
+          <span className="truncate">{row.text}</span>
+          <WebsiteDot
+            status={provider?.website}
+            texts={texts}
+            now={now}
+            error={websiteError}
+          />
         </span>
         {hint && (
           <span className="block truncate text-[11px] text-muted-foreground">
@@ -435,6 +501,8 @@ function SubPanel({
   onQuery,
   onAction,
   searchRef,
+  now,
+  websiteError,
 }: {
   app: PanelApp;
   texts: PanelTexts;
@@ -442,6 +510,8 @@ function SubPanel({
   onQuery: (value: string) => void;
   onAction: (id: string) => void;
   searchRef: React.RefObject<HTMLInputElement>;
+  now: number;
+  websiteError: boolean;
 }) {
   const needle = query.trim().toLowerCase();
   // 额度说明已经写在主面板的应用行下面
@@ -487,6 +557,8 @@ function SubPanel({
               row={row}
               texts={texts}
               onAction={onAction}
+              now={now}
+              websiteError={websiteError}
             />
           ))
         )}
@@ -561,6 +633,9 @@ export function TrayPanel() {
   const [query, setQuery] = useState("");
   const [shownCount, setShownCount] = useState(0);
   const [panelVisible, setPanelVisible] = useState(true);
+  const [websiteError, setWebsiteError] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const stateRequest = useRef(0);
   const theme = usePanelTheme(shownCount);
   const queryClient = useQueryClient();
 
@@ -598,17 +673,30 @@ export function TrayPanel() {
   }, [pixelRatio]);
 
   const load = useCallback(async () => {
+    const request = ++stateRequest.current;
     try {
       const next = await trayPanelApi.state();
+      if (request !== stateRequest.current) return;
+      setWebsiteError(false);
+      setNow(Date.now());
       // 额度刷新会连着通知好几次，内容没变就不重新渲染
       const key = JSON.stringify(next);
       if (key === lastState.current) return;
       lastState.current = key;
       setState(next);
     } catch (error) {
+      if (request !== stateRequest.current) return;
+      setWebsiteError(true);
       console.error("[TrayPanel] 读取托盘面板数据失败", error);
     }
   }, []);
+
+  // Only age cached results while visible. This does not trigger network checks or DB reads.
+  useEffect(() => {
+    if (!panelVisible || tab !== "config") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 2_000);
+    return () => window.clearInterval(timer);
+  }, [panelVisible, tab]);
 
   // 每次弹出：收起子面板、清空搜索，数据另取，热开不让排版等它——取数要读库，启动期的
   // 会话用量导入可能占着库好几秒，等它就是点了没反应。热开先按上次的内容排版显示，
@@ -1146,6 +1234,8 @@ export function TrayPanel() {
                 <AppRow
                   key={app.app}
                   app={app}
+                  now={now}
+                  websiteError={websiteError}
                   texts={texts}
                   active={openEntry?.app === app.app}
                   side={placement.side}
@@ -1246,6 +1336,8 @@ export function TrayPanel() {
           <SubPanel
             key={openEntry.app}
             app={openEntry}
+            now={now}
+            websiteError={websiteError}
             texts={texts}
             query={query}
             onQuery={setQuery}

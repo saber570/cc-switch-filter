@@ -1402,7 +1402,10 @@ pub fn run() {
             // Website monitoring shares the initialized outbound proxy configuration.
             {
                 let state = app.state::<AppState>();
-                state.website_monitor.start(state.db.clone());
+                let handle = app.handle().clone();
+                state.website_monitor.start(state.db.clone(), move || {
+                    crate::tray_panel::notify_changed(&handle);
+                });
             }
 
             // 异常退出恢复 + 代理状态自动恢复

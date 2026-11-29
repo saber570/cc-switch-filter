@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -50,6 +51,10 @@ const texts: PanelTexts = {
   durationMinutes: "{n}m",
   durationSep: " ",
   resetCredits: "{count} resets",
+  websiteChecking: "Checking website",
+  websiteAvailable: "Website reachable",
+  websiteUnavailable: "Website unavailable",
+  websiteUnknown: "Website status awaiting update",
 };
 
 const state: TrayPanelState = {
@@ -165,6 +170,141 @@ describe("TrayPanel window layout", () => {
     window.localStorage.removeItem("switchplus-tray-tab");
     delete document.documentElement.dataset.glass;
     delete document.documentElement.dataset.layout;
+  });
+
+  function websiteState(
+    available: boolean | null,
+    checking = false,
+    checkedAt = Date.now(),
+  ): TrayPanelState {
+    const website = {
+      url: "https://example.com/",
+      checking,
+      available,
+      checkedAt,
+      httpStatus: available ? 200 : 503,
+      error: available ? null : "HTTP 503",
+    };
+    return {
+      ...state,
+      apps: [
+        {
+          ...state.apps[0],
+          website,
+          rows: Array.from({ length: 5 }, (_, index) => ({
+            kind: "provider" as const,
+            id: `prov:claude:p${index}`,
+            text: index === 0 ? "default" : `Provider ${index}`,
+            enabled: true,
+            checked: index === 0,
+            provider: {
+              name: index === 0 ? "default" : `Provider ${index}`,
+              hint: null,
+              icon: null,
+              iconColor: null,
+              quota: null,
+              website: index === 0 ? website : null,
+            },
+          })),
+        },
+      ],
+    };
+  }
+
+  it("shows website status beside the current and listed providers without changing switching or search", async () => {
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(false));
+    vi.mocked(trayPanelApi.placement).mockResolvedValue(windows);
+    renderPanel();
+    const current = await screen.findByRole("button", {
+      name: /Claude Code default/,
+    });
+    expect(
+      within(current).getByRole("img", { name: texts.websiteUnavailable }),
+    ).toHaveClass("bg-danger");
+    fireEvent.click(current);
+    const provider = screen.getByRole("button", {
+      name: /default Website unavailable In use/,
+    });
+    expect(within(provider).getByRole("img")).toHaveClass("bg-danger");
+    expect(
+      within(screen.getByRole("button", { name: /Provider 1$/ })).queryByRole(
+        "img",
+        { name: /Website/ },
+      ),
+    ).toBeNull();
+    const search = screen.getByPlaceholderText(texts.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "default" } });
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(true));
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(
+      screen.getAllByRole("img", { name: texts.websiteAvailable }),
+    ).toHaveLength(2);
+    for (const dot of screen.getAllByRole("img", {
+      name: texts.websiteAvailable,
+    }))
+      expect(dot).toHaveClass("bg-success");
+    expect(search).toHaveValue("default");
+    expect(screen.queryByRole("button", { name: /Provider 1$/ })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /default Website reachable In use/ }),
+    );
+    expect(trayPanelApi.action).toHaveBeenCalledWith("prov:claude:p0");
+  });
+
+  it("turns pending, stale and failed reads gray and hides disabled checks", async () => {
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(true, true));
+    vi.mocked(trayPanelApi.placement).mockResolvedValue(windows);
+    renderPanel();
+    expect(
+      await screen.findByRole("img", { name: texts.websiteChecking }),
+    ).toHaveClass("bg-fg-3");
+    vi.mocked(trayPanelApi.state).mockResolvedValue(
+      websiteState(false, false, Date.now() - 12 * 60_000),
+    );
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(screen.getByRole("img", { name: texts.websiteUnknown })).toHaveClass(
+      "bg-fg-3",
+    );
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(true));
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(
+      screen.getByRole("img", { name: texts.websiteAvailable }),
+    ).toHaveClass("bg-success");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(trayPanelApi.state).mockRejectedValueOnce(
+      new Error("IPC unavailable"),
+    );
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(screen.getByRole("img", { name: texts.websiteUnknown })).toHaveClass(
+      "bg-fg-3",
+    );
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(
+      screen.getByRole("img", { name: texts.websiteAvailable }),
+    ).toHaveClass("bg-success");
+    vi.mocked(trayPanelApi.state).mockResolvedValue(state);
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    expect(screen.queryByRole("img", { name: /Website/ })).toBeNull();
+  });
+
+  it("ignores an older status response arriving after a newer result", async () => {
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(true));
+    vi.mocked(trayPanelApi.placement).mockResolvedValue(windows);
+    renderPanel();
+    await screen.findByRole("img", { name: texts.websiteAvailable });
+    let resolveOld!: (value: TrayPanelState) => void;
+    vi.mocked(trayPanelApi.state).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    vi.mocked(trayPanelApi.state).mockResolvedValue(websiteState(false));
+    await act(async () => emitTauriEvent(CHANGED_EVENT, null));
+    await act(async () => resolveOld(websiteState(true)));
+    expect(
+      screen.getByRole("img", { name: texts.websiteUnavailable }),
+    ).toHaveClass("bg-danger");
   });
 
   it("colors only the balance amount green, like the provider card", async () => {

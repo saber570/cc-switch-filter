@@ -4,7 +4,7 @@ use std::{
     collections::HashMap,
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc,
+        Arc, OnceLock,
     },
     time::Duration,
 };
@@ -31,6 +31,34 @@ pub struct WebsiteCheckStatus {
     pub error: Option<String>,
 }
 
+/// One in-memory snapshot for all tray rows; reading it never starts a probe.
+#[derive(Default)]
+pub(crate) struct WebsiteCheckSnapshot(HashMap<(String, String), WebsiteCheckStatus>);
+
+impl WebsiteCheckSnapshot {
+    pub(crate) fn status(&self, app: &AppType, provider: &Provider) -> Option<WebsiteCheckStatus> {
+        if provider.meta.as_ref().and_then(|m| m.website_check_enabled) != Some(true) {
+            return None;
+        }
+        let url = website_url(provider).unwrap_or_default();
+        // Enabled but not checked yet (or URL edited): show pending, never the old URL's result.
+        Some(
+            self.0
+                .get(&(app.to_string(), provider.id.clone()))
+                .filter(|status| status.url == url)
+                .cloned()
+                .unwrap_or(WebsiteCheckStatus {
+                    url,
+                    checking: true,
+                    available: None,
+                    checked_at: None,
+                    http_status: None,
+                    error: None,
+                }),
+        )
+    }
+}
+
 struct Entry {
     generation: u64,
     status: WebsiteCheckStatus,
@@ -52,6 +80,7 @@ pub struct WebsiteMonitor {
     slots: Arc<Semaphore>,
     revision: AtomicU64,
     next_generation: AtomicU64,
+    on_change: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl Default for WebsiteMonitor {
@@ -62,6 +91,7 @@ impl Default for WebsiteMonitor {
             slots: Arc::new(Semaphore::new(4)),
             revision: AtomicU64::new(0),
             next_generation: AtomicU64::new(0),
+            on_change: OnceLock::new(),
         }
     }
 }
@@ -91,7 +121,12 @@ fn parse_url(raw: &str) -> Result<Url, String> {
 }
 
 impl WebsiteMonitor {
-    pub fn start(self: &Arc<Self>, db: Arc<Database>) {
+    pub fn start(
+        self: &Arc<Self>,
+        db: Arc<Database>,
+        on_change: impl Fn() + Send + Sync + 'static,
+    ) {
+        let _ = self.on_change.set(Box::new(on_change));
         let monitor = self.clone();
         tauri::async_runtime::spawn(async move {
             loop {
@@ -119,12 +154,31 @@ impl WebsiteMonitor {
         });
     }
 
+    fn notify_changed(&self) {
+        if let Some(on_change) = self.on_change.get() {
+            on_change();
+        }
+    }
+
+    pub(crate) async fn snapshot(&self) -> WebsiteCheckSnapshot {
+        WebsiteCheckSnapshot(
+            self.entries
+                .lock()
+                .await
+                .iter()
+                .map(|(key, entry)| (key.clone(), entry.status.clone()))
+                .collect(),
+        )
+    }
+
     /// Disabling, editing or manual refresh invalidates any in-flight result.
     pub async fn reset(&self, app: &AppType, id: &str) {
         let mut entries = self.entries.lock().await;
         self.revision.fetch_add(1, Ordering::SeqCst);
         entries.remove(&(app.to_string(), id.into()));
         self.wake.notify_one();
+        drop(entries);
+        self.notify_changed();
     }
 
     pub async fn status(&self, app: &AppType, provider: &Provider) -> Option<WebsiteCheckStatus> {
@@ -150,11 +204,13 @@ impl WebsiteMonitor {
         if self.revision.load(Ordering::SeqCst) != revision {
             return;
         }
+        let previous_len = entries.len();
         entries.retain(|key, entry| {
             targets
                 .get(key)
                 .is_some_and(|url| entry.status.url == url.clone().unwrap_or_default())
         });
+        let mut changed = entries.len() != previous_len;
         for (key, target) in targets {
             if entries.get(&key).is_some_and(|entry| {
                 entry.status.checking
@@ -184,6 +240,7 @@ impl WebsiteMonitor {
                     Err(error) => (None, Some(error)),
                 };
                 let mut entries = monitor.entries.lock().await;
+                let mut published = false;
                 if let Some(entry) = entries
                     .get_mut(&task_key)
                     .filter(|entry| entry.generation == generation)
@@ -195,6 +252,11 @@ impl WebsiteMonitor {
                     entry.status.error = error;
                     entry.finished_at = Some(Instant::now());
                     entry.task = None;
+                    published = true;
+                }
+                drop(entries);
+                if published {
+                    monitor.notify_changed();
                 }
             });
             entries.insert(
@@ -206,6 +268,11 @@ impl WebsiteMonitor {
                     task: Some(task),
                 },
             );
+            changed = true;
+        }
+        drop(entries);
+        if changed {
+            self.notify_changed();
         }
     }
 }
@@ -397,6 +464,75 @@ mod tests {
         let url = format!("http://{}", listener.local_addr().unwrap());
         drop(listener);
         assert!(probe(&url, CHECK_TIMEOUT).await.1.is_some());
+    }
+
+    #[tokio::test]
+    async fn website_check_snapshot_reuses_results_and_notifies_status_changes() {
+        let monitor = Arc::new(WebsiteMonitor::default());
+        let changes = Arc::new(AtomicUsize::new(0));
+        let count = changes.clone();
+        assert!(monitor
+            .on_change
+            .set(Box::new(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+            }))
+            .is_ok());
+        let (url, calls, server) = server(vec![reply(503)], Duration::ZERO).await;
+        let url = normalize_url(&url).unwrap();
+        let mut provider = Provider::with_id(
+            "test".into(),
+            "Test".into(),
+            serde_json::json!({}),
+            Some(url.clone()),
+        );
+        provider.meta = Some(crate::provider::ProviderMeta {
+            website_check_enabled: Some(true),
+            ..Default::default()
+        });
+        let pending = monitor
+            .snapshot()
+            .await
+            .status(&AppType::Claude, &provider)
+            .unwrap();
+        assert!(pending.checking);
+        monitor.reconcile(targets(&url), 0).await;
+        assert_eq!(finish(&monitor).await.available, Some(false));
+        let snapshot = monitor.snapshot().await;
+        let failed = snapshot.status(&AppType::Claude, &provider).unwrap();
+        assert_eq!(failed.available, Some(false));
+        assert_eq!(failed.http_status, Some(503));
+        assert!(changes.load(Ordering::SeqCst) >= 2);
+        // Same provider ID in another application must not share a red/green result.
+        assert!(
+            snapshot
+                .status(&AppType::Codex, &provider)
+                .unwrap()
+                .checking
+        );
+        provider.website_url = Some("https://changed.example/".into());
+        assert!(
+            snapshot
+                .status(&AppType::Claude, &provider)
+                .unwrap()
+                .checking
+        );
+        provider.website_url = Some(url);
+        provider.meta.as_mut().unwrap().website_check_enabled = Some(false);
+        assert!(snapshot.status(&AppType::Claude, &provider).is_none());
+        let before_reset = changes.load(Ordering::SeqCst);
+        monitor.reset(&AppType::Claude, "test").await;
+        assert_eq!(changes.load(Ordering::SeqCst), before_reset + 1);
+        provider.meta.as_mut().unwrap().website_check_enabled = Some(true);
+        assert!(
+            monitor
+                .snapshot()
+                .await
+                .status(&AppType::Claude, &provider)
+                .unwrap()
+                .checking
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        server.abort();
     }
 
     #[tokio::test]

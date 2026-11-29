@@ -99,6 +99,10 @@ pub struct PanelTexts {
     pub duration_sep: &'static str,
     /// 可用的额度重置次数：`{count}`
     pub reset_credits: &'static str,
+    pub website_checking: &'static str,
+    pub website_available: &'static str,
+    pub website_unavailable: &'static str,
+    pub website_unknown: &'static str,
 }
 
 impl PanelTexts {
@@ -122,6 +126,10 @@ impl PanelTexts {
                 duration_minutes: "{n}m",
                 duration_sep: " ",
                 reset_credits: "{count} resets available",
+                website_checking: "Checking website",
+                website_available: "Website accessible",
+                website_unavailable: "Website unavailable",
+                website_unknown: "Website status needs updating",
             },
             "tr" => Self {
                 switch_provider: "Sağlayıcı değiştir",
@@ -141,6 +149,10 @@ impl PanelTexts {
                 duration_minutes: "{n} dk",
                 duration_sep: " ",
                 reset_credits: "{count} sıfırlama hakkı var",
+                website_checking: "Web sitesi kontrol ediliyor",
+                website_available: "Web sitesine erişilebiliyor",
+                website_unavailable: "Web sitesine erişilemiyor",
+                website_unknown: "Web sitesi durumu güncellenmeli",
             },
             "de" => Self {
                 switch_provider: "Anbieter wechseln",
@@ -160,6 +172,10 @@ impl PanelTexts {
                 duration_minutes: "{n} Min.",
                 duration_sep: " ",
                 reset_credits: "{count} Zurücksetzungen verfügbar",
+                website_checking: "Website wird geprüft",
+                website_available: "Website erreichbar",
+                website_unavailable: "Website nicht verfügbar",
+                website_unknown: "Website-Status muss aktualisiert werden",
             },
             "ru" => Self {
                 switch_provider: "Сменить провайдера",
@@ -179,6 +195,10 @@ impl PanelTexts {
                 duration_minutes: "{n} мин",
                 duration_sep: " ",
                 reset_credits: "Доступно сбросов: {count}",
+                website_checking: "Проверка сайта",
+                website_available: "Сайт доступен",
+                website_unavailable: "Сайт недоступен",
+                website_unknown: "Статус сайта требует обновления",
             },
             "ko" => Self {
                 switch_provider: "공급자 전환",
@@ -198,6 +218,10 @@ impl PanelTexts {
                 duration_minutes: "{n}분",
                 duration_sep: " ",
                 reset_credits: "초기화 {count}회 가능",
+                website_checking: "웹사이트 확인 중",
+                website_available: "웹사이트 접속 가능",
+                website_unavailable: "웹사이트 접속 불가",
+                website_unknown: "웹사이트 상태 업데이트 필요",
             },
             "ja" => Self {
                 switch_provider: "プロバイダーを切り替え",
@@ -217,6 +241,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "リセット可能 {count} 回",
+                website_checking: "ウェブサイトを確認中",
+                website_available: "ウェブサイトにアクセス可能",
+                website_unavailable: "ウェブサイトにアクセス不可",
+                website_unknown: "ウェブサイトの状態を更新してください",
             },
             "zh-TW" => Self {
                 switch_provider: "切換供應商",
@@ -236,6 +264,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "可重置 {count} 次",
+                website_checking: "網站檢測中",
+                website_available: "網站可存取",
+                website_unavailable: "網站無法使用",
+                website_unknown: "網站狀態待更新",
             },
             _ => Self {
                 switch_provider: "切换供应商",
@@ -255,6 +287,10 @@ impl PanelTexts {
                 duration_minutes: "{n}分",
                 duration_sep: "",
                 reset_credits: "可重置 {count} 次",
+                website_checking: "网站检测中",
+                website_available: "网站可访问",
+                website_unavailable: "网站不可用",
+                website_unknown: "网站状态待更新",
             },
         }
     }
@@ -1184,9 +1220,10 @@ mod platform {
 /// 等它，先按方位把面板显示出来（热开用上次的内容），数据到了再填。
 #[tauri::command]
 pub async fn tray_panel_state(app: AppHandle) -> Result<crate::tray::PanelModel, String> {
+    let websites = app.state::<AppState>().website_monitor.snapshot().await;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        crate::tray::collect_panel_model(state.inner()).map_err(|e| e.to_string())
+        crate::tray::collect_panel_model(state.inner(), &websites).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
