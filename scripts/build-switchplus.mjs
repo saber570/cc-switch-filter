@@ -58,7 +58,10 @@ export function checkBuildConfig(
   const expect = (condition, label) => {
     if (!condition) failures.push(label);
   };
-  expect(config.productName === "SwitchPlus", "productName must be SwitchPlus");
+  expect(
+    config.productName === (platform === "linux" ? "switchplus" : "SwitchPlus"),
+    "productName must match the SwitchPlus platform identity",
+  );
   expect(
     config.identifier === "com.chow.switchplus",
     "installed application identifier changed",

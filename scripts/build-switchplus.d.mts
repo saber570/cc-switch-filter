@@ -7,8 +7,17 @@ export function checkBuildConfig(
   platform?: string,
 ): {
   config: {
+    productName: string;
+    mainBinaryName: string;
     identifier: string;
-    bundle: { targets: string[]; publisher: string };
+    bundle: {
+      targets: string[];
+      publisher: string;
+      linux?: {
+        deb: { desktopTemplate: string };
+        rpm: { desktopTemplate: string };
+      };
+    };
   };
   icons: Record<string, string>;
   platform: string;

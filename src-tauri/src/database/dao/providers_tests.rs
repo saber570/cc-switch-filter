@@ -65,6 +65,7 @@ fn website_check_toggle_preserves_other_fields_and_roundtrips() {
 }
 
 #[test]
+#[serial_test::serial]
 fn website_check_opt_in_survives_database_backup_and_restart() {
     let _home = crate::test_support::TestHome::new();
     let db = Database::memory().unwrap();

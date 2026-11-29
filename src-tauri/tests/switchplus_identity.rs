@@ -99,6 +99,16 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         let ours = sandbox.path().join(".switchplus");
         let db = Database::init().unwrap();
         db.set_setting("upgrade_sentinel", "existing-data").unwrap();
+        let provider: cc_switch_lib::Provider = serde_json::from_value(serde_json::json!({
+            "id": "monitored",
+            "name": "Monitored",
+            "settingsConfig": {},
+            "websiteUrl": "https://example.test",
+            "meta": { "websiteCheckEnabled": true }
+        }))
+        .unwrap();
+        db.save_provider(&cc_switch_lib::AppType::Codex, &provider)
+            .unwrap();
         let mut config = futures::executor::block_on(db.get_global_proxy_config()).unwrap();
         config.listen_port = 15722;
         futures::executor::block_on(db.update_global_proxy_config(config)).unwrap();
@@ -106,7 +116,33 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         if filename == "switchplus.db" {
             fs::rename(ours.join("cc-switch.db"), ours.join(filename)).unwrap();
         }
+        // Recreate the installed schema 27 layout before opening it with the merge.
+        let old = rusqlite::Connection::open(ours.join(filename)).unwrap();
+        for table in ["mcp_servers", "skills"] {
+            old.execute_batch(&format!(
+                "ALTER TABLE {table} DROP COLUMN enabled_codebuddy; \
+                 ALTER TABLE {table} DROP COLUMN enabled_zcode;"
+            ))
+            .unwrap();
+        }
+        old.pragma_update(None, "user_version", 27).unwrap();
+        drop(old);
         let db = Database::init().unwrap();
+        let provider = db
+            .get_provider_by_id("monitored", &cc_switch_lib::AppType::Codex)
+            .unwrap()
+            .unwrap();
+        assert_eq!(provider.meta.unwrap().website_check_enabled, Some(true));
+        assert_eq!(
+            provider.website_url.as_deref(),
+            Some("https://example.test")
+        );
+        let upgraded = rusqlite::Connection::open(ours.join(filename)).unwrap();
+        let version: i32 = upgraded
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 29);
+        drop(upgraded);
         assert_eq!(
             db.get_setting("upgrade_sentinel").unwrap().as_deref(),
             Some("existing-data")

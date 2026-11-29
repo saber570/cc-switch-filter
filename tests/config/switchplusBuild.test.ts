@@ -5,6 +5,7 @@ import {
   mkdirSync,
   writeFileSync,
   utimesSync,
+  readFileSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,20 @@ describe("SwitchPlus reproducible application identity", () => {
     expect(mac.config.bundle.publisher).toBe("chow");
     expect(windows.config.bundle.targets).toEqual(["nsis"]);
     expect(mac.config.bundle.targets).toEqual(["app", "dmg"]);
+  });
+
+  it("keeps Linux desktop entries aligned with the independent executable", () => {
+    const linux = checkBuildConfig(projectRoot, "linux");
+    expect(linux.config.productName).toBe("switchplus");
+    expect(linux.config.mainBinaryName).toBe("switchplus");
+    expect(linux.config.identifier).toBe("com.chow.switchplus");
+    for (const format of ["deb", "rpm"] as const) {
+      const template = linux.config.bundle.linux![format].desktopTemplate;
+      expect(template).toBe("desktop/switchplus.desktop.hbs");
+      expect(
+        readFileSync(join(projectRoot, "src-tauri", template), "utf8"),
+      ).toContain("Name=SwitchPlus");
+    }
   });
 
   it("merges a platform window array as a replacement", () => {

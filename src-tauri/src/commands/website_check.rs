@@ -73,6 +73,7 @@ mod tests {
     use tauri::Manager;
 
     #[test]
+    #[serial_test::serial]
     fn website_check_commands_gate_refresh_and_save_only_valid_opt_ins() {
         let _home = crate::test_support::TestHome::new();
         let db = Arc::new(Database::memory().unwrap());
