@@ -252,7 +252,11 @@ export function ProviderList({
 
   const handleTest = useCallback(
     (provider: Provider) => {
-      checkProvider(provider.id, provider.name);
+      void checkProvider(
+        provider.id,
+        provider.name,
+        provider.meta?.websiteCheckEnabled === true,
+      );
     },
     [checkProvider],
   );

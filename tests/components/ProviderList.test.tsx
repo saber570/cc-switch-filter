@@ -26,6 +26,7 @@ const TAURI_ENDPOINT = "http://tauri.local";
 const useDragSortMock = vi.fn();
 const useSortableMock = vi.fn();
 const providerCardRenderSpy = vi.fn();
+const checkProviderMock = vi.fn();
 
 /** 某张卡片最近一次渲染拿到的 props。 */
 const lastProps = (id: string) =>
@@ -114,7 +115,7 @@ vi.mock("@dnd-kit/sortable", async () => {
 // Mock hooks that use QueryClient
 vi.mock("@/hooks/useStreamCheck", () => ({
   useStreamCheck: () => ({
-    checkProvider: vi.fn(),
+    checkProvider: checkProviderMock,
     isChecking: () => false,
   }),
 }));
@@ -147,6 +148,7 @@ beforeEach(() => {
   useDragSortMock.mockReset();
   useSortableMock.mockReset();
   providerCardRenderSpy.mockClear();
+  checkProviderMock.mockClear();
 
   useSortableMock.mockImplementation(({ id }: { id: string }) => ({
     setNodeRef: vi.fn(),
@@ -173,6 +175,33 @@ describe("ProviderList Component", () => {
     onDuplicate: vi.fn(),
     onOpenWebsite: vi.fn(),
   };
+
+  it.each([false, true])(
+    "passes the website opt-in to the manual check: %s",
+    (enabled) => {
+      const provider = createProvider({
+        meta: { websiteCheckEnabled: enabled },
+      });
+      useDragSortMock.mockReturnValue({
+        sortedProviders: [provider],
+        sensors: [],
+        handleDragEnd: vi.fn(),
+      });
+      renderWithQueryClient(
+        <ProviderList
+          {...baseProps}
+          appId="codex"
+          providers={{ [provider.id]: provider }}
+        />,
+      );
+      lastProps(provider.id).onTest(provider);
+      expect(checkProviderMock).toHaveBeenCalledWith(
+        provider.id,
+        provider.name,
+        enabled,
+      );
+    },
+  );
 
   it.each([false, true])(
     "keeps account login inside the add-provider flow with existing providers: %s",

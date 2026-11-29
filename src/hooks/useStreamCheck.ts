@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -8,6 +9,8 @@ import {
   type StreamCheckResult,
 } from "@/lib/api/connectivity-check";
 import type { AppId } from "@/lib/api";
+import { websiteCheckApi } from "@/lib/api/websiteCheck";
+import { extractErrorMessage } from "@/utils/errorUtils";
 
 /** 按连不上的原因挑一句能照着做的提示；认不出原因时退回通用提示。 */
 function unreachableHint(t: TFunction, kind?: NetworkErrorKind): string {
@@ -36,14 +39,38 @@ function unreachableHint(t: TFunction, kind?: NetworkErrorKind): string {
  */
 export function useStreamCheck(appId: AppId) {
   const { t } = useTranslation();
+  const client = useQueryClient();
   const [checkingIds, setCheckingIds] = useState<Set<string>>(new Set());
 
   const checkProvider = useCallback(
     async (
       providerId: string,
       providerName: string,
+      websiteCheckEnabled = false,
     ): Promise<StreamCheckResult | null> => {
       setCheckingIds((prev) => new Set(prev).add(providerId));
+
+      // A manual check should not leave the name dot showing an older failure.
+      // Recheck the opted-in website independently: API reachability must never
+      // overwrite its result (different URL and HTTP success criteria).
+      const websiteRefresh = websiteCheckEnabled
+        ? (async () => {
+            try {
+              await websiteCheckApi.refresh(appId, providerId);
+              const queryKey = ["website-check", appId, providerId];
+              await client.cancelQueries({ queryKey });
+              client.setQueriesData({ queryKey }, null);
+              await client.invalidateQueries({ queryKey });
+            } catch (error) {
+              toast.error(
+                t("websiteCheck.actionFailed", {
+                  defaultValue: "网站检测操作失败",
+                }),
+                { description: extractErrorMessage(error) },
+              );
+            }
+          })()
+        : Promise.resolve();
 
       try {
         const result = await streamCheckProvider(appId, providerId);
@@ -92,6 +119,7 @@ export function useStreamCheck(appId: AppId) {
         );
         return null;
       } finally {
+        await websiteRefresh;
         setCheckingIds((prev) => {
           const next = new Set(prev);
           next.delete(providerId);
@@ -99,7 +127,7 @@ export function useStreamCheck(appId: AppId) {
         });
       }
     },
-    [appId, t],
+    [appId, client, t],
   );
 
   const isChecking = useCallback(
