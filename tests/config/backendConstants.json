@@ -102,9 +102,20 @@
     "wss://api.deepseek.com/v1": "deepseek",
     "https://api.openai.com/v1": null
   },
-  "kimiMonthlyTiers": ["kimi_monthly_total", "kimi_monthly_code"],
+  "kimiMonthlyTiers": [
+    "kimi_monthly_total",
+    "kimi_monthly_code"
+  ],
   "quotaWarnBelowPercent": 20.0,
-  "exchangeRateCurrencies": ["CNY", "EUR", "JPY", "TWD", "TRY", "KRW"],
+  "exchangeRateCurrencies": [
+    "CNY",
+    "EUR",
+    "JPY",
+    "TWD",
+    "TRY",
+    "KRW",
+    "THB"
+  ],
   "customIcon": {
     "prefix": "data:image/png;base64,",
     "maxLength": 65536,
