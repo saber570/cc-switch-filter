@@ -3540,7 +3540,7 @@ mod tests {
         let (base_url, user_hits, server) = spawn_mock_github_server(
             vec![
             MockGitHubAction::DropConnection,
-            MockGitHubAction::Timeout(Duration::from_millis(250)),
+            MockGitHubAction::Timeout(Duration::from_secs(5)),
             MockGitHubAction::Respond {
                 status_line: "503 Service Unavailable",
                 extra_headers: "",
@@ -3563,10 +3563,10 @@ mod tests {
         )
         .await;
 
-        let manager = CopilotAuthManager::with_test_github_api_base(
+        let mut manager = CopilotAuthManager::with_test_github_api_base(
             dir.path().to_path_buf(),
             base_url,
-            Duration::from_millis(80),
+            Duration::from_secs(3),
         );
         assert_eq!(
             manager.pending_migration.read().await.as_deref(),
@@ -3583,8 +3583,12 @@ mod tests {
         );
 
         // 2nd attempt: request timeout -> pending_migration retained
+        let normal_timeout = manager.request_timeout;
+        manager.request_timeout = Duration::from_millis(500);
         let status2 = manager.get_status().await;
+        manager.request_timeout = normal_timeout;
         assert!(!status2.authenticated);
+        assert_eq!(user_hits.load(Ordering::SeqCst), 2);
         assert_eq!(
             manager.pending_migration.read().await.as_deref(),
             Some("gho_legacy_retry")
@@ -3611,8 +3615,8 @@ mod tests {
 
         // 5th attempt (concurrent callers): network recovers -> serialized migration succeeds once
         let (ok_a, ok_b) = tokio::join!(manager.get_status(), manager.get_status());
-        assert!(ok_a.authenticated);
-        assert!(ok_b.authenticated);
+        assert!(ok_a.authenticated, "{:?}", ok_a.migration_error);
+        assert!(ok_b.authenticated, "{:?}", ok_b.migration_error);
         assert_eq!(ok_a.username.as_deref(), Some("octocat"));
         assert_eq!(ok_a.default_account_id.as_deref(), Some("4242"));
         assert!(ok_a.migration_error.is_none());

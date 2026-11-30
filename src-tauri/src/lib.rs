@@ -1588,6 +1588,7 @@ pub fn run() {
             commands::switch_provider,
             commands::import_default_config,
             commands::get_claude_desktop_status,
+            commands::get_agy_desktop_status,
             commands::get_claude_desktop_default_routes,
             commands::import_claude_desktop_providers_from_claude,
             commands::ensure_claude_desktop_official_provider,
@@ -1917,7 +1918,6 @@ pub fn run() {
             commands::auth_remove_account,
             commands::auth_set_default_account,
             commands::auth_logout,
-            commands::agy_account_is_running,
             commands::agy_account_quota,
             commands::agy_account_last_quota,
             commands::agy_account_open_login_terminal,
@@ -2088,6 +2088,10 @@ pub fn run() {
 pub async fn cleanup_before_exit(app_handle: &tauri::AppHandle) {
     if identity::cc_switch_running().unwrap_or(true) {
         return;
+    }
+    // 「添加账号」登到一半就退出：写回被临时清空的 agy 登录
+    if let Some(agy) = app_handle.try_state::<commands::AgyAccountState>() {
+        agy.0.abandon_pending_logins().await;
     }
     if let Some(state) = app_handle.try_state::<store::AppState>() {
         crate::mode::controller::detach_all(state.inner()).await;
