@@ -93,7 +93,12 @@ fn switchplus_owns_its_state_and_rejects_upstream_identity() {
 #[serial]
 fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
     let original = std::env::var_os("SWITCHPLUS_TEST_HOME");
-    for filename in ["cc-switch.db", "switchplus.db"] {
+    for (filename, old_version) in [
+        ("cc-switch.db", 27),
+        ("switchplus.db", 27),
+        ("cc-switch.db", 29),
+        ("switchplus.db", 29),
+    ] {
         let sandbox = tempfile::tempdir().unwrap();
         std::env::set_var("SWITCHPLUS_TEST_HOME", sandbox.path());
         let ours = sandbox.path().join(".switchplus");
@@ -116,16 +121,37 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         if filename == "switchplus.db" {
             fs::rename(ours.join("cc-switch.db"), ours.join(filename)).unwrap();
         }
-        // Recreate the installed schema 27 layout before opening it with the merge.
+        // Recreate supported installed layouts, including the v29 proxy CHECK.
         let old = rusqlite::Connection::open(ours.join(filename)).unwrap();
-        for table in ["mcp_servers", "skills"] {
-            old.execute_batch(&format!(
-                "ALTER TABLE {table} DROP COLUMN enabled_codebuddy; \
-                 ALTER TABLE {table} DROP COLUMN enabled_zcode;"
-            ))
-            .unwrap();
+        if old_version == 27 {
+            for table in ["mcp_servers", "skills"] {
+                old.execute_batch(&format!(
+                    "ALTER TABLE {table} DROP COLUMN enabled_codebuddy; \
+                     ALTER TABLE {table} DROP COLUMN enabled_zcode;"
+                ))
+                .unwrap();
+            }
         }
-        old.pragma_update(None, "user_version", 27).unwrap();
+        let ddl: String = old
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE name = 'proxy_config'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        old.execute_batch(
+            "DELETE FROM proxy_config WHERE app_type = 'agy';
+             ALTER TABLE proxy_config RENAME TO proxy_config_old;",
+        )
+        .unwrap();
+        old.execute(&ddl.replace(",'agy'", ""), []).unwrap();
+        old.execute_batch(
+            "INSERT INTO proxy_config SELECT * FROM proxy_config_old;
+             DROP TABLE proxy_config_old;",
+        )
+        .unwrap();
+        old.pragma_update(None, "user_version", old_version)
+            .unwrap();
         drop(old);
         let db = Database::init().unwrap();
         let provider = db
@@ -141,7 +167,15 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         let version: i32 = upgraded
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, 30);
+        let agy_port: i32 = upgraded
+            .query_row(
+                "SELECT listen_port FROM proxy_config WHERE app_type = 'agy'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(agy_port, 15731);
         drop(upgraded);
         assert_eq!(
             db.get_setting("upgrade_sentinel").unwrap().as_deref(),

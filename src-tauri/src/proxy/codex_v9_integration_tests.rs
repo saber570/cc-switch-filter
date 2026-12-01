@@ -30,10 +30,19 @@ async fn send_compaction_test_request(
     provider: Provider,
     body: Value,
 ) -> Vec<Value> {
+    send_compaction_test_request_with_headers(state, provider, body, http::HeaderMap::new()).await
+}
+
+async fn send_compaction_test_request_with_headers(
+    state: &ProxyState,
+    provider: Provider,
+    body: Value,
+    headers: http::HeaderMap,
+) -> Vec<Value> {
     let ctx = RequestContext::new(
         state,
         &body,
-        &http::HeaderMap::new(),
+        &headers,
         AppType::Codex,
         "Codex",
         "codex",
@@ -53,7 +62,7 @@ async fn send_compaction_test_request(
         "/responses".into(),
         body.clone(),
         Bytes::from(serde_json::to_vec(&body).unwrap()),
-        http::HeaderMap::new(),
+        headers,
         http::Extensions::new(),
         ResponsesEndpoint::Responses,
     )
@@ -75,11 +84,15 @@ async fn send_compaction_test_request(
 async fn codex_v9_and_native_compat_preserve_plaintext_model_and_tool_results() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let seen = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let seen_headers = Arc::new(Mutex::new(Vec::<http::HeaderMap>::new()));
     let records = seen.clone();
-    let app = axum::Router::new().fallback(axum::routing::post(move |Json(body): Json<Value>| {
+    let header_records = seen_headers.clone();
+    let app = axum::Router::new().fallback(axum::routing::post(move |headers: http::HeaderMap, Json(body): Json<Value>| {
         let records = records.clone();
+        let header_records = header_records.clone();
         async move {
             records.lock().await.push(body);
+            header_records.lock().await.push(headers);
             ([("content-type", "text/event-stream")],
              "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"status\":\"completed\",\"output\":[]}}\n\n")
         }
@@ -88,8 +101,27 @@ async fn codex_v9_and_native_compat_preserve_plaintext_model_and_tool_results() 
     let addr = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let state = ProxyState::for_test(Arc::new(Database::memory().unwrap()));
-    send_compaction_test_request(&state, compaction_test_provider(addr, "openai_responses"), json!({
-        "model":"test-model","stream":true,"reasoning":{"effort":"high"},
+    let headers = http::HeaderMap::from_iter([
+        (
+            http::HeaderName::from_static("session_id"),
+            http::HeaderValue::from_static("v9-session"),
+        ),
+        (
+            http::HeaderName::from_static("x-codex-beta-features"),
+            http::HeaderValue::from_static("responses"),
+        ),
+        (
+            http::HeaderName::from_static("chatgpt-account-id"),
+            http::HeaderValue::from_static("private-account"),
+        ),
+        (
+            http::header::AUTHORIZATION,
+            http::HeaderValue::from_static("Bearer client-login"),
+        ),
+    ]);
+    send_compaction_test_request_with_headers(&state, compaction_test_provider(addr, "openai_responses"), json!({
+        "model":"test-model","stream":true,"reasoning":{"effort":"high","context":"all_turns"},
+        "service_tier":"priority",
         "include":["reasoning.encrypted_content","output.encrypted_content"],
         "access_programs":["private"],"stream_options":{"reasoning_summary_delivery":"auto"},
         "input":[
@@ -102,12 +134,23 @@ async fn codex_v9_and_native_compat_preserve_plaintext_model_and_tool_results() 
             {"type":"function_call_output","call_id":"pair","output":"paired result"},
             {"type":"function_call_output","output":"unpaired result"}
         ]
-    })).await;
+    }), headers).await;
     let requests = seen.lock().await;
     assert_eq!(requests.len(), 1);
     let sent = &requests[0];
     assert_eq!(sent["model"], "test-model");
     assert_eq!(sent["reasoning"]["effort"], "high");
+    assert_eq!(sent["reasoning"]["context"], "all_turns");
+    assert_eq!(sent["service_tier"], "priority");
+    let forwarded_headers = seen_headers.lock().await;
+    assert_eq!(forwarded_headers.len(), 1);
+    assert_eq!(forwarded_headers[0]["session_id"], "v9-session");
+    assert_eq!(forwarded_headers[0]["x-codex-beta-features"], "responses");
+    assert!(!forwarded_headers[0].contains_key("chatgpt-account-id"));
+    assert_eq!(
+        forwarded_headers[0][http::header::AUTHORIZATION],
+        "Bearer test-only"
+    );
     assert!(sent.get("access_programs").is_none());
     assert!(sent.get("stream_options").is_none());
     let serialized = sent.to_string();

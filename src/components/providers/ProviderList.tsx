@@ -401,6 +401,7 @@ export function ProviderList({
         app: appId,
         t,
         providers: filteredProviders,
+        routeProvider: sortedProviders.find((p) => p.id === switchMode.routeId),
         queue: switchMode.queue.filter((id) => known.has(id)),
       });
     }

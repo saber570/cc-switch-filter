@@ -22,7 +22,25 @@ fn symlink_dir(src: &std::path::Path, dest: &std::path::Path) {
 
 #[cfg(windows)]
 fn symlink_dir(src: &std::path::Path, dest: &std::path::Path) {
-    std::os::windows::fs::symlink_dir(src, dest).expect("create symlink");
+    match std::os::windows::fs::symlink_dir(src, dest) {
+        Ok(()) => {}
+        Err(error) if error.raw_os_error() == Some(1314) => {
+            use std::os::windows::process::CommandExt;
+            let output = std::process::Command::new("cmd.exe")
+                .args(["/D", "/C", "mklink", "/J"])
+                .arg(dest)
+                .arg(src)
+                .creation_flags(0x08000000)
+                .output()
+                .expect("create directory junction");
+            assert!(
+                output.status.success(),
+                "create directory junction: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        Err(error) => panic!("create symlink: {error}"),
+    }
 }
 
 #[test]

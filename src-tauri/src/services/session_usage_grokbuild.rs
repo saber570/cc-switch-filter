@@ -1660,7 +1660,13 @@ mod tests {
         #[cfg(unix)]
         let linked = std::os::unix::fs::symlink(&enc, sub.join("cycle"));
         #[cfg(windows)]
-        let linked = std::os::windows::fs::symlink_dir(&enc, sub.join("cycle"));
+        let linked = std::os::windows::fs::symlink_dir(&enc, sub.join("cycle")).or_else(|error| {
+            if error.raw_os_error() == Some(1314) {
+                crate::services::SkillService::create_junction(&enc, &sub.join("cycle"))
+            } else {
+                Err(error)
+            }
+        });
         if let Err(err) = linked {
             // Windows 在 \\wsl.localhost 上建不了符号链接（Incorrect function），夹具无从构造
             assert!(crate::config::is_wsl_path(temp.path()), "symlink: {err}");
