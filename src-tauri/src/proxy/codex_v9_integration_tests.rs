@@ -549,3 +549,63 @@ async fn codex_v9_replays_search_history_without_orphaned_native_calls() {
     );
     server.abort();
 }
+
+#[tokio::test]
+async fn codex_v9_preserves_reasoning_only_failure_and_truncation_from_chat() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    for (finish_reason, terminal) in [
+        ("stop", "response.failed"),
+        ("length", "response.incomplete"),
+    ] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        let app = axum::Router::new().fallback(axum::routing::post(move || {
+            let seen = seen.clone();
+            async move {
+                seen.fetch_add(1, Ordering::SeqCst);
+                let chunk = json!({
+                    "id": "chatcmpl-reasoning-only", "model": "test-model",
+                    "choices": [{"delta": {"reasoning_content": "private partial reasoning"},
+                        "finish_reason": finish_reason}],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 20}
+                });
+                (
+                    [("content-type", "text/event-stream")],
+                    format!("data: {chunk}\n\ndata: [DONE]\n\n"),
+                )
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let state = ProxyState::for_test(Arc::new(Database::memory().unwrap()));
+        let events = send_compaction_test_request(
+            &state,
+            compaction_test_provider(addr, "openai_chat"),
+            json!({"model":"test-model", "stream":true,
+                "input":[{"role":"user", "content":"Answer briefly"}]}),
+        )
+        .await;
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "do not replay {finish_reason}"
+        );
+        assert_eq!(events.last().unwrap()["type"], terminal);
+        assert!(!events
+            .iter()
+            .any(|event| event["type"] == "response.completed"));
+        if finish_reason == "stop" {
+            let delivered = serde_json::to_string(&events).unwrap();
+            assert!(delivered.contains("upstream_reasoning_only_turn"));
+            assert!(!delivered.contains("private partial reasoning"));
+        } else {
+            assert_eq!(
+                events.last().unwrap()["response"]["incomplete_details"]["reason"],
+                "max_output_tokens"
+            );
+        }
+        server.abort();
+    }
+}

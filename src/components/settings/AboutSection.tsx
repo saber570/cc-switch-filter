@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Github, Loader2 } from "lucide-react";
+import { Github, GraduationCap, Loader2 } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { settingsApi } from "@/lib/api";
 import { APP_NAME, APP_AUTHOR, PROJECT_URL } from "@/lib/brand";
 import switchplusLogo from "@/assets/icons/switchplus.svg";
+import { startOnboardingTour } from "@/lib/onboardingTour";
 
 export function AboutSection({ isPortable }: { isPortable: boolean }) {
   const { t } = useTranslation();
@@ -81,6 +82,15 @@ export function AboutSection({ isPortable }: { isPortable: boolean }) {
         >
           <Github className="h-3.5 w-3.5" />
           {t("switchplus.source", "个人仓库")}
+        </Button>
+        <Button
+          type="button"
+          variant="neutral"
+          size="compact"
+          onClick={startOnboardingTour}
+        >
+          <GraduationCap className="h-3.5 w-3.5" />
+          {t("tutorial.open")}
         </Button>
       </div>
     </div>

@@ -753,3 +753,39 @@ async fn v12_error_envelope_after_heartbeat_remains_an_error() {
     assert!(!body.contains("response.completed"));
     assert!(!body.contains("never_execute"));
 }
+
+#[tokio::test]
+async fn failed_envelope_drops_repeated_output_and_preserves_error_and_usage() {
+    for code in ["invalid_api_key", "stream_incomplete"] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        let response = run(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+            async move { Ok(sse(&[json!({
+                "type":"response.failed",
+                "output":[{"text":"top-level partial"}],
+                "response":{
+                    "id":"failed-response", "status":"failed",
+                    "error":{"code":code,"message":"original failure"},
+                    "usage":{"input_tokens":10,"output_tokens":20},
+                    "output":[
+                        {"type":"reasoning","summary":[{"text":"private partial reasoning"}]},
+                        {"type":"function_call","name":"must_not_run","arguments":"{}"}
+                    ]
+                }
+            })])) }
+        }, Duration::from_secs(5), IDLE, LIMIT, false).await;
+        let body = text(response).await;
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            if code == "invalid_api_key" { 1 } else { 11 }
+        );
+        assert!(body.contains(code));
+        assert!(body.contains("original failure"));
+        assert!(body.contains("failed-response"));
+        assert!(body.contains("input_tokens"));
+        assert!(!body.contains("top-level partial"));
+        assert!(!body.contains("private partial reasoning"));
+        assert!(!body.contains("must_not_run"));
+    }
+}

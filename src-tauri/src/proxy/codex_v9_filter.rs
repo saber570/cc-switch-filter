@@ -604,6 +604,19 @@ async fn collect(response: Response, limit: usize, idle: Duration) -> Attempt {
                             }
                         }
                         obj.insert("type".into(), event.into());
+                        // Failure envelopes can repeat completed output items, including
+                        // reasoning or tool calls already suppressed from the stream.
+                        // Keep error/usage metadata without releasing failed output.
+                        if obj.contains_key("output") {
+                            obj.insert("output".into(), json!([]));
+                        }
+                        if let Some(response) =
+                            obj.get_mut("response").and_then(Value::as_object_mut)
+                        {
+                            if response.contains_key("output") {
+                                response.insert("output".into(), json!([]));
+                            }
+                        }
                     }
                     // Even when retries are exhausted, do not release partial tool
                     // calls from a failed attempt. Only forward its failure event.

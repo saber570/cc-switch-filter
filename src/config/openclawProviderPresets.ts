@@ -4282,7 +4282,7 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
     },
   },
   {
-    name: "TeleAI",
+    name: "XingChenAGI",
     websiteUrl: "https://www.teleai.com.cn",
     apiKeyUrl:
       "https://console.teleai.com.cn/model-service-web/system-management/api-key",
@@ -4303,7 +4303,7 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
       ],
     },
     category: "cn_official",
-    icon: "teleai",
+    icon: "xingchenagi",
     templateValues: {
       baseUrl: {
         label: "Base URL",
@@ -4318,8 +4318,8 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
       },
     },
     suggestedDefaults: {
-      model: { primary: "teleai/Xing4.1-Preview" },
-      modelCatalog: { "teleai/Xing4.1-Preview": { alias: "Xing" } },
+      model: { primary: "xingchenagi/Xing4.1-Preview" },
+      modelCatalog: { "xingchenagi/Xing4.1-Preview": { alias: "Xing" } },
     },
   },
   {

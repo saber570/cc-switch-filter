@@ -98,6 +98,8 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         ("switchplus.db", 27),
         ("cc-switch.db", 29),
         ("switchplus.db", 29),
+        ("cc-switch.db", 30),
+        ("switchplus.db", 30),
     ] {
         let sandbox = tempfile::tempdir().unwrap();
         std::env::set_var("SWITCHPLUS_TEST_HOME", sandbox.path());
@@ -121,8 +123,12 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         if filename == "switchplus.db" {
             fs::rename(ours.join("cc-switch.db"), ours.join(filename)).unwrap();
         }
-        // Recreate supported installed layouts, including the v29 proxy CHECK.
+        // Recreate supported installed layouts, including the v29 proxy CHECK and v30 Qoder migration.
         let old = rusqlite::Connection::open(ours.join(filename)).unwrap();
+        for table in ["mcp_servers", "skills"] {
+            old.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN enabled_qoder;"))
+                .unwrap();
+        }
         if old_version == 27 {
             for table in ["mcp_servers", "skills"] {
                 old.execute_batch(&format!(
@@ -132,24 +138,26 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
                 .unwrap();
             }
         }
-        let ddl: String = old
-            .query_row(
-                "SELECT sql FROM sqlite_master WHERE name = 'proxy_config'",
-                [],
-                |row| row.get(0),
+        if old_version < 30 {
+            let ddl: String = old
+                .query_row(
+                    "SELECT sql FROM sqlite_master WHERE name = 'proxy_config'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            old.execute_batch(
+                "DELETE FROM proxy_config WHERE app_type = 'agy';
+                 ALTER TABLE proxy_config RENAME TO proxy_config_old;",
             )
             .unwrap();
-        old.execute_batch(
-            "DELETE FROM proxy_config WHERE app_type = 'agy';
-             ALTER TABLE proxy_config RENAME TO proxy_config_old;",
-        )
-        .unwrap();
-        old.execute(&ddl.replace(",'agy'", ""), []).unwrap();
-        old.execute_batch(
-            "INSERT INTO proxy_config SELECT * FROM proxy_config_old;
-             DROP TABLE proxy_config_old;",
-        )
-        .unwrap();
+            old.execute(&ddl.replace(",'agy'", ""), []).unwrap();
+            old.execute_batch(
+                "INSERT INTO proxy_config SELECT * FROM proxy_config_old;
+                 DROP TABLE proxy_config_old;",
+            )
+            .unwrap();
+        }
         old.pragma_update(None, "user_version", old_version)
             .unwrap();
         drop(old);
@@ -167,7 +175,12 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         let version: i32 = upgraded
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 30);
+        assert_eq!(version, 31);
+        for table in ["mcp_servers", "skills"] {
+            upgraded
+                .prepare(&format!("SELECT enabled_qoder FROM {table}"))
+                .unwrap();
+        }
         let agy_port: i32 = upgraded
             .query_row(
                 "SELECT listen_port FROM proxy_config WHERE app_type = 'agy'",
@@ -175,7 +188,7 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(agy_port, 15731);
+        assert_eq!(agy_port, if old_version < 30 { 15731 } else { 15722 });
         drop(upgraded);
         assert_eq!(
             db.get_setting("upgrade_sentinel").unwrap().as_deref(),

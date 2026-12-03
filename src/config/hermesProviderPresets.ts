@@ -2343,12 +2343,12 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
     },
   },
   {
-    name: "TeleAI",
+    name: "XingChenAGI",
     websiteUrl: "https://www.teleai.com.cn",
     apiKeyUrl:
       "https://console.teleai.com.cn/model-service-web/system-management/api-key",
     settingsConfig: {
-      name: "teleai",
+      name: "xingchenagi",
       base_url: "https://api-maas.teleai.com.cn/v1",
       api_key: "",
       api_mode: "chat_completions",
@@ -2361,9 +2361,9 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       ],
     },
     category: "cn_official",
-    icon: "teleai",
+    icon: "xingchenagi",
     suggestedDefaults: {
-      model: { default: "Xing4.1-Preview", provider: "teleai" },
+      model: { default: "Xing4.1-Preview", provider: "xingchenagi" },
     },
   },
   {
