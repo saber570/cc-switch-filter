@@ -874,7 +874,13 @@ async fn handle_claude_transform(
                 read_decoded_body(response, ctx.tag, body_timeout).await?;
             let body_str = String::from_utf8_lossy(&body_bytes);
             let upstream_response = if aggregate_responses_sse {
-                responses_sse_to_response_value(&body_str)?
+                // A gateway may aggregate SSE into JSON without updating Content-Type.
+                // Keep JSON on the normal conversion/validation path; real SSE still
+                // requires a terminal event from the existing aggregator.
+                match serde_json::from_slice(&body_bytes) {
+                    Ok(value) => value,
+                    Err(_) => responses_sse_to_response_value(&body_str)?,
+                }
             } else {
                 match serde_json::from_slice(&body_bytes) {
                     Ok(value) => value,
@@ -3618,7 +3624,7 @@ pub(crate) fn chat_sse_to_response_value(body: &str) -> Result<Value, ProxyError
                 content.push_str(refusal);
             }
             // reasoning 字段穷举提取直接复用 codex_chat_common（reasoning_content >
-            // reasoning 字符串/对象 > reasoning_details），避免第三份手写实现漏档：
+            // reasoning 字符串/对象 > reasoning_text > reasoning_details），避免第三份手写实现漏档：
             // MiMo/OpenRouter 等只发 reasoning_details 的 provider 否则会丢思考内容
             if let Some(text) = extract_reasoning_field_text(payload) {
                 reasoning_content.push_str(&text);
@@ -4733,6 +4739,9 @@ data: [DONE]\n\n";
                 "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp-validation\",\"model\":\"test-model\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Hi\"}]}],\"usage\":{\"input_tokens\":7,\"output_tokens\":1}}}\n\n"
             );
 
+        // Some gateways aggregate Responses SSE into JSON but retain the SSE header.
+        let responses_json = r#"{"id":"resp-validation","model":"test-model","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Hi"}]}],"usage":{"input_tokens":7,"output_tokens":1}}"#;
+
         let incomplete_sse = concat!(
             "event: response.incomplete\n",
             "data: {\"type\":\"response.incomplete\",\"response\":{\"id\":\"resp-validation\",\"model\":\"test-model\",\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[],\"usage\":{\"input_tokens\":7,\"output_tokens\":16}}}\n\n"
@@ -4740,6 +4749,13 @@ data: [DONE]\n\n";
 
         for (api_format, sse, expected_text, output_tokens, stop_reason) in [
             ("openai_chat", chat_sse, Some("Hi"), 1, "max_tokens"),
+            (
+                "openai_responses",
+                responses_json,
+                Some("Hi"),
+                1,
+                "end_turn",
+            ),
             ("openai_responses", responses_sse, Some("Hi"), 1, "end_turn"),
             (
                 "openai_responses",
@@ -4806,6 +4822,96 @@ data: [DONE]\n\n";
                 assert_eq!(body["stop_reason"], stop_reason);
                 assert_eq!(body["usage"]["input_tokens"], 7);
                 assert_eq!(body["usage"]["output_tokens"], output_tokens);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn non_streaming_responses_rejects_failed_json_and_unterminated_sse() {
+        use crate::app_config::AppType;
+        use crate::mode::stack::StackTarget;
+        use crate::provider::Provider;
+        use crate::proxy::{
+            handler_context::RequestContext, hyper_client::ProxyResponse, server::ProxyState,
+        };
+        use serde_json::json;
+
+        let state = ProxyState::for_test(Arc::new(Database::memory().unwrap()));
+        state.config.write().await.enable_logging = false;
+        let request = json!({
+            "model": "test-model", "stream": false, "max_tokens": 16,
+            "messages": [{"role": "user", "content": "Hi"}]
+        });
+        let ctx = RequestContext::new(
+            &state,
+            &request,
+            &HeaderMap::new(),
+            AppType::Claude,
+            "Claude",
+            "claude",
+            Some(StackTarget {
+                provider: Provider::with_id(
+                    "responses-error-test".into(),
+                    "Test Provider".into(),
+                    json!({}),
+                    None,
+                ),
+                upstream_model: "test-model".into(),
+                original_model: "test-model".into(),
+            }),
+        )
+        .await
+        .unwrap();
+
+        for (body, expected_error) in [
+            (
+                r#"{"id":"resp-failed","status":"failed","output":[],"error":{"message":"synthetic JSON failure"}}"#,
+                "synthetic JSON failure",
+            ),
+            (
+                r#"{"id":"resp-cancelled","status":"cancelled","output":[],"error":{"message":"synthetic cancellation"}}"#,
+                "synthetic cancellation",
+            ),
+            (
+                r#"{"error":{"message":"synthetic error envelope"}}"#,
+                "synthetic error envelope",
+            ),
+            (
+                "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"partial\"}]}}\n\n",
+                "No response.completed or response.incomplete event",
+            ),
+            (
+                "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"synthetic SSE failure\"}}}\n\n",
+                "synthetic SSE failure",
+            ),
+        ] {
+            for content_type in ["application/json", "text/event-stream"] {
+                let mut headers = HeaderMap::new();
+                headers.insert("content-type", HeaderValue::from_static(content_type));
+                let upstream = ProxyResponse::buffered(
+                    StatusCode::OK,
+                    headers,
+                    Bytes::from_static(body.as_bytes()),
+                );
+                let error = super::handle_claude_transform(
+                    upstream,
+                    &ctx,
+                    &state,
+                    super::ClaudeResponseContext::from_request(&request),
+                    false,
+                    "openai_responses",
+                    None,
+                )
+                .await
+                .unwrap_err();
+
+                match error {
+                    ProxyError::TransformError(message) => assert!(
+                        message.contains(expected_error),
+                        "{content_type}: expected {expected_error:?}, got {message:?}"
+                    ),
+                    other => panic!("expected TransformError, got {other:?}"),
+                }
             }
         }
     }

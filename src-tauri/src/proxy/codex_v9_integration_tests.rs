@@ -554,9 +554,11 @@ async fn codex_v9_replays_search_history_without_orphaned_native_calls() {
 async fn codex_v9_preserves_reasoning_only_failure_and_truncation_from_chat() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let _ = rustls::crypto::ring::default_provider().install_default();
-    for (finish_reason, terminal) in [
-        ("stop", "response.failed"),
-        ("length", "response.incomplete"),
+    for (reasoning_field, finish_reason, terminal) in [
+        ("reasoning_content", "stop", "response.failed"),
+        ("reasoning_content", "length", "response.incomplete"),
+        ("reasoning_text", "stop", "response.failed"),
+        ("reasoning_text", "length", "response.incomplete"),
     ] {
         let calls = Arc::new(AtomicUsize::new(0));
         let seen = calls.clone();
@@ -566,7 +568,7 @@ async fn codex_v9_preserves_reasoning_only_failure_and_truncation_from_chat() {
                 seen.fetch_add(1, Ordering::SeqCst);
                 let chunk = json!({
                     "id": "chatcmpl-reasoning-only", "model": "test-model",
-                    "choices": [{"delta": {"reasoning_content": "private partial reasoning"},
+                    "choices": [{"delta": {(reasoning_field): "private partial reasoning"},
                         "finish_reason": finish_reason}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 20}
                 });
@@ -590,7 +592,7 @@ async fn codex_v9_preserves_reasoning_only_failure_and_truncation_from_chat() {
         assert_eq!(
             calls.load(Ordering::SeqCst),
             1,
-            "do not replay {finish_reason}"
+            "do not replay {reasoning_field} / {finish_reason}"
         );
         assert_eq!(events.last().unwrap()["type"], terminal);
         assert!(!events
