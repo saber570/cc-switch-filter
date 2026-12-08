@@ -74,7 +74,7 @@ describe("Qoder provider presets", () => {
       expect(keys.has(preset.providerKey)).toBe(false);
       keys.add(preset.providerKey);
       // Qoder 没有内置供应商目录，不沿用 Pi 防遮蔽的 `cc-switch-` 前缀
-      expect(preset.providerKey).not.toMatch(/^cc-switch-/);
+      expect(preset.providerKey).not.toMatch(/^(?:cc-switch|switchplus)-/);
       const config = preset.settingsConfig;
       const source = piProviderPresets.find(
         (entry) => entry.name === preset.name,
