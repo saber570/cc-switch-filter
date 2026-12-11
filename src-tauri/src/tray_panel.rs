@@ -107,6 +107,11 @@ pub struct PanelTexts {
     pub website_available: &'static str,
     pub website_unavailable: &'static str,
     pub website_unknown: &'static str,
+    /// 额度时间进度对比提示：`{elapsed}` 时间已过百分比，`{diff}` 差值百分点
+    pub pace_behind: &'static str,
+    pub pace_ahead: &'static str,
+    pub pace_fast: &'static str,
+    pub pace_on_pace: &'static str,
 }
 
 impl PanelTexts {
@@ -134,6 +139,10 @@ impl PanelTexts {
                 website_available: "Website accessible",
                 website_unavailable: "Website unavailable",
                 website_unknown: "Website status needs updating",
+                pace_behind: "{elapsed}% elapsed ({diff}% under pace)",
+                pace_ahead: "{elapsed}% elapsed ({diff}% over pace)",
+                pace_fast: "{elapsed}% elapsed ({diff}% over pace, rapid)",
+                pace_on_pace: "{elapsed}% elapsed (on pace)",
             },
             "tr" => Self {
                 switch_provider: "Sağlayıcı değiştir",
@@ -157,6 +166,10 @@ impl PanelTexts {
                 website_available: "Web sitesine erişilebiliyor",
                 website_unavailable: "Web sitesine erişilemiyor",
                 website_unknown: "Web sitesi durumu güncellenmeli",
+                pace_behind: "Sürenin %{elapsed}'i geçti (temponun %{diff} altında)",
+                pace_ahead: "Sürenin %{elapsed}'i geçti (temponun %{diff} üstünde)",
+                pace_fast: "Sürenin %{elapsed}'i geçti (temponun %{diff} üstünde, çok hızlı)",
+                pace_on_pace: "Sürenin %{elapsed}'i geçti (tempoda)",
             },
             "de" => Self {
                 switch_provider: "Anbieter wechseln",
@@ -180,6 +193,10 @@ impl PanelTexts {
                 website_available: "Website erreichbar",
                 website_unavailable: "Website nicht verfügbar",
                 website_unknown: "Website-Status muss aktualisiert werden",
+                pace_behind: "{elapsed}% der Zeit vergangen ({diff}% unter Tempo)",
+                pace_ahead: "{elapsed}% der Zeit vergangen ({diff}% über Tempo)",
+                pace_fast: "{elapsed}% der Zeit vergangen ({diff}% über Tempo, sehr schnell)",
+                pace_on_pace: "{elapsed}% der Zeit vergangen (im Tempo)",
             },
             "ru" => Self {
                 switch_provider: "Сменить провайдера",
@@ -203,6 +220,10 @@ impl PanelTexts {
                 website_available: "Сайт доступен",
                 website_unavailable: "Сайт недоступен",
                 website_unknown: "Статус сайта требует обновления",
+                pace_behind: "Прошло {elapsed}% времени (ниже темпа на {diff}%)",
+                pace_ahead: "Прошло {elapsed}% времени (выше темпа на {diff}%)",
+                pace_fast: "Прошло {elapsed}% времени (выше темпа на {diff}%, очень быстро)",
+                pace_on_pace: "Прошло {elapsed}% времени (в темпе)",
             },
             "ko" => Self {
                 switch_provider: "공급자 전환",
@@ -226,6 +247,10 @@ impl PanelTexts {
                 website_available: "웹사이트 접속 가능",
                 website_unavailable: "웹사이트 접속 불가",
                 website_unknown: "웹사이트 상태 업데이트 필요",
+                pace_behind: "시간 경과 {elapsed}% (페이스보다 {diff}% 여유)",
+                pace_ahead: "시간 경과 {elapsed}% (페이스보다 {diff}% 초과)",
+                pace_fast: "시간 경과 {elapsed}% (페이스보다 {diff}% 초과, 과속)",
+                pace_on_pace: "시간 경과 {elapsed}% (페이스와 일치)",
             },
             "ja" => Self {
                 switch_provider: "プロバイダーを切り替え",
@@ -249,6 +274,10 @@ impl PanelTexts {
                 website_available: "ウェブサイトにアクセス可能",
                 website_unavailable: "ウェブサイトにアクセス不可",
                 website_unknown: "ウェブサイトの状態を更新してください",
+                pace_behind: "時間経過 {elapsed}%（ペースより {diff}% 余裕）",
+                pace_ahead: "時間経過 {elapsed}%（ペースより {diff}% 超過）",
+                pace_fast: "時間経過 {elapsed}%（ペースより {diff}% 超過・急消費）",
+                pace_on_pace: "時間経過 {elapsed}%（ペース通り）",
             },
             "zh-TW" => Self {
                 switch_provider: "切換供應商",
@@ -272,6 +301,10 @@ impl PanelTexts {
                 website_available: "網站可存取",
                 website_unavailable: "網站無法使用",
                 website_unknown: "網站狀態待更新",
+                pace_behind: "時間進度 {elapsed}%（低於進度 {diff}%）",
+                pace_ahead: "時間進度 {elapsed}%（超出進度 {diff}%）",
+                pace_fast: "時間進度 {elapsed}%（超出進度 {diff}%，消耗極快）",
+                pace_on_pace: "時間進度 {elapsed}%（與進度持平）",
             },
             _ => Self {
                 switch_provider: "切换供应商",
@@ -295,6 +328,10 @@ impl PanelTexts {
                 website_available: "网站可访问",
                 website_unavailable: "网站不可用",
                 website_unknown: "网站状态待更新",
+                pace_behind: "时间进度 {elapsed}%（低于进度 {diff}%）",
+                pace_ahead: "时间进度 {elapsed}%（超出进度 {diff}%）",
+                pace_fast: "时间进度 {elapsed}%（超出进度 {diff}%，消耗极快）",
+                pace_on_pace: "时间进度 {elapsed}%（与进度持平）",
             },
         }
     }

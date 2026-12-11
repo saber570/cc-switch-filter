@@ -43,6 +43,10 @@
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
+    "copyright": "Copyright (c) 2025 Jason Young",
+    "category": "DeveloperTool",
+    "shortDescription": "AI provider manager and router",
+    "longDescription": "SwitchPlus manages AI providers and routes requests for Codex, Claude Code, Gemini CLI and other clients.",
     "icon": [
       "icons/switchplus/32x32.png",
       "icons/switchplus/128x128.png",

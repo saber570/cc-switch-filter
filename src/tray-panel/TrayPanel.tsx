@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { AppGlyph } from "@/components/shell/AppGlyph";
 import { ProviderIcon } from "@/components/ProviderIcon";
+import { QuotaMeter } from "@/components/quota/QuotaMeter";
+import { computeQuotaPace, type QuotaPace } from "@/components/quota/quotaPace";
 import {
   isLanguage,
   languageFromLocale,
@@ -208,6 +210,26 @@ function barPercent(left: number, showsUsed: boolean | undefined): number {
   return Math.max(showsUsed ? 100 - left : left, 2);
 }
 
+/** 托盘面板悬停提示里的进度对比说明 */
+function formatTrayPaceHint(
+  texts: PanelTexts,
+  pace: QuotaPace | null,
+): string | null {
+  if (!pace) return null;
+  const template =
+    pace.status === "fast"
+      ? (texts.paceFast ?? texts.paceAhead)
+      : pace.status === "ahead"
+        ? texts.paceAhead
+        : pace.status === "behind"
+          ? texts.paceBehind
+          : texts.paceOnPace;
+  if (!template) return null;
+  return template
+    .replace("{elapsed}", String(pace.elapsedRounded))
+    .replace("{diff}", String(Math.abs(pace.deltaPercent)));
+}
+
 /** 单行正余额时收进标题行右侧纵向居中展示，省去一整行高度。 */
 function singleInlineBalance(quota: PanelQuota | null) {
   if (!quota || quota.note || (quota.resetCredits ?? 0) > 0) return null;
@@ -253,9 +275,20 @@ function EmphasizedText({
   );
 }
 
+/** 更新已过期的网站状态和额度倒计时，无需重新读取数据。 */
+function usePanelClock(interval: number | null) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (interval === null) return;
+    const timer = setInterval(() => setTick((n) => n + 1), interval);
+    return () => clearInterval(timer);
+  }, [interval]);
+}
+
 function QuotaBlock({
   quota,
   texts,
+  now,
   compact = false,
   inlineResetCredits = false,
   reserveResetCol = false,
@@ -263,6 +296,7 @@ function QuotaBlock({
 }: {
   quota: PanelQuota;
   texts: PanelTexts;
+  now: Date;
   /** 子面板里：间距更紧 */
   compact?: boolean;
   /** 重置次数已内联到标题行，不再单独占一行 */
@@ -277,13 +311,36 @@ function QuotaBlock({
   if (quota.lines.length === 0 && !quota.note && !showResetCredits) {
     return null;
   }
-  const now = new Date();
+  const nowMs = now.getTime();
+  const display = quota.showsUsed ? "used" : "left";
   // 每档都显示，同主界面卡片（Antigravity 有 4–5 档，截断会丢掉周限）；面板超高时滚动
-  const lines = quota.lines.map((line) => ({
-    ...line,
-    when: line.resetsAt ? formatResetIn(line.resetsAt, now, texts) : null,
-    whenCompact: line.resetsAt ? formatResetCompact(line.resetsAt, now) : null,
-  }));
+  const lines = quota.lines.map((line) => {
+    const pace = computeQuotaPace({
+      left: line.left,
+      resetsAt: line.resetsAt,
+      windowMs:
+        line.windowSeconds != null && line.windowSeconds > 0
+          ? line.windowSeconds * 1000
+          : null,
+      now: nowMs,
+      queriedAt: quota.queriedAt,
+      display,
+    });
+    const when = line.resetsAt
+      ? formatResetIn(line.resetsAt, now, texts)
+      : null;
+    const paceHint = formatTrayPaceHint(texts, pace);
+    const barTitle = [when, paceHint].filter(Boolean).join(" · ") || undefined;
+    return {
+      ...line,
+      pace,
+      barTitle,
+      when,
+      whenCompact: line.resetsAt
+        ? formatResetCompact(line.resetsAt, now)
+        : null,
+    };
+  });
   const allCompactTiers =
     lines.length > 0 &&
     lines.every((line) => line.shortLabel && line.left != null);
@@ -319,19 +376,22 @@ function QuotaBlock({
               >
                 {line.shortLabel}
               </span>
-              <span className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-                <span
-                  className={cn(
-                    "block h-full rounded-full",
-                    left <= 0
-                      ? "bg-red-500"
-                      : line.warn
-                        ? "bg-amber-500"
-                        : "bg-blue-500",
-                  )}
-                  style={{ width: `${barPercent(left, quota.showsUsed)}%` }}
-                />
-              </span>
+              <QuotaMeter
+                percent={barPercent(left, quota.showsUsed)}
+                fillClassName={
+                  left <= 0
+                    ? "bg-red-500"
+                    : line.warn
+                      ? "bg-amber-500"
+                      : "bg-blue-500"
+                }
+                trackClassName="bg-black/10 dark:bg-white/10"
+                pace={line.pace}
+                display={display}
+                tone={left <= 0 ? "danger" : line.warn ? "warning" : "normal"}
+                variant="tray"
+                title={line.barTitle}
+              />
               <span
                 className={cn(
                   "text-right text-[11.5px] font-medium tabular-nums",
@@ -342,7 +402,7 @@ function QuotaBlock({
               </span>
               {showResetCol && (
                 <span
-                  title={line.when ?? undefined}
+                  title={line.barTitle ?? line.when ?? undefined}
                   className="justify-self-end whitespace-nowrap font-mono text-[12px] tabular-nums text-muted-foreground"
                 >
                   {line.whenCompact ? `↻${line.whenCompact}` : ""}
@@ -390,25 +450,28 @@ function QuotaBlock({
             {line.left == null ? (
               <span />
             ) : (
-              <span className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-                <span
-                  className={cn(
-                    "block h-full rounded-full",
-                    line.left <= 0
-                      ? "bg-red-500"
-                      : line.warn
-                        ? "bg-amber-500"
-                        : "bg-blue-500",
-                  )}
-                  style={{
-                    width: `${barPercent(line.left, quota.showsUsed)}%`,
-                  }}
-                />
-              </span>
+              <QuotaMeter
+                percent={barPercent(line.left, quota.showsUsed)}
+                fillClassName={
+                  line.left <= 0
+                    ? "bg-red-500"
+                    : line.warn
+                      ? "bg-amber-500"
+                      : "bg-blue-500"
+                }
+                trackClassName="bg-black/10 dark:bg-white/10"
+                pace={line.pace}
+                display={display}
+                tone={
+                  line.left <= 0 ? "danger" : line.warn ? "warning" : "normal"
+                }
+                variant="tray"
+                title={line.barTitle}
+              />
             )}
             {hasWhen && (
               <span
-                title={line.when ?? undefined}
+                title={line.barTitle ?? line.when ?? undefined}
                 className="justify-self-end whitespace-nowrap font-mono text-[12px] tabular-nums text-muted-foreground"
               >
                 {line.whenCompact ? `↻${line.whenCompact}` : line.when}
@@ -480,6 +543,7 @@ function WebsiteDot({
 function AppRow({
   app,
   texts,
+  now,
   active,
   side,
   reserveResetCol,
@@ -487,11 +551,11 @@ function AppRow({
   onHover,
   onLeave,
   onOpen,
-  now,
   websiteError,
 }: {
   app: PanelApp;
   texts: PanelTexts;
+  now: Date;
   active: boolean;
   side: "left" | "right";
   reserveResetCol: boolean;
@@ -499,7 +563,6 @@ function AppRow({
   onHover: () => void;
   onLeave: () => void;
   onOpen: () => void;
-  now: number;
   websiteError: boolean;
 }) {
   const Chevron = side === "left" ? ChevronLeft : ChevronRight;
@@ -557,7 +620,7 @@ function AppRow({
                   <WebsiteDot
                     status={app.website}
                     texts={texts}
-                    now={now}
+                    now={now.getTime()}
                     error={websiteError}
                   />
                 </>
@@ -596,6 +659,7 @@ function AppRow({
         <span className="col-span-2 col-start-2 min-w-0">
           <QuotaBlock
             quota={app.quota}
+            now={now}
             texts={texts}
             inlineResetCredits
             reserveResetCol={reserveResetCol}
@@ -620,20 +684,20 @@ function matches(row: PanelRow, query: string) {
 function SubRow({
   row,
   texts,
+  now,
   reserveResetCol,
   labelWidth,
   checkedText,
   onAction,
-  now,
   websiteError,
 }: {
   row: PanelRow;
   texts: PanelTexts;
+  now: Date;
   reserveResetCol: boolean;
   labelWidth: string;
   checkedText: string | null;
   onAction: (id: string) => void;
-  now: number;
   websiteError: boolean;
 }) {
   if (row.kind === "separator") {
@@ -698,7 +762,7 @@ function SubRow({
           <WebsiteDot
             status={provider?.website}
             texts={texts}
-            now={now}
+            now={now.getTime()}
             error={websiteError}
           />
         </span>
@@ -729,6 +793,7 @@ function SubRow({
         <span className="min-w-0 [grid-column:2/-1]">
           <QuotaBlock
             quota={provider.quota}
+            now={now}
             texts={texts}
             compact
             inlineResetCredits
@@ -744,20 +809,20 @@ function SubRow({
 function SubPanel({
   app,
   texts,
+  now,
   query,
   onQuery,
   onAction,
   searchRef,
-  now,
   websiteError,
 }: {
   app: PanelApp;
   texts: PanelTexts;
+  now: Date;
   query: string;
   onQuery: (value: string) => void;
   onAction: (id: string) => void;
   searchRef: React.RefObject<HTMLInputElement>;
-  now: number;
   websiteError: boolean;
 }) {
   const needle = query.trim().toLowerCase();
@@ -767,9 +832,8 @@ function SubPanel({
     ? rows.filter((row) => row.kind === "provider" && matches(row, needle))
     : rows;
   const providerCount = rows.filter((row) => row.kind === "provider").length;
-  const quotaNow = new Date(now);
   const subHasReset = shown.some((row) =>
-    quotaHasReset(row.provider?.quota, quotaNow),
+    quotaHasReset(row.provider?.quota, now),
   );
   const subLabelWidth = shortLabelWidth(
     shown.map((row) => row.provider?.quota),
@@ -809,12 +873,12 @@ function SubPanel({
             <SubRow
               key={`${row.id}-${index}`}
               row={row}
+              now={now}
               texts={texts}
               reserveResetCol={subHasReset}
               labelWidth={subLabelWidth}
               checkedText={app.checkedText}
               onAction={onAction}
-              now={now}
               websiteError={websiteError}
             />
           ))
@@ -900,7 +964,6 @@ export function TrayPanel() {
   const [shownCount, setShownCount] = useState(0);
   const [panelVisible, setPanelVisible] = useState(true);
   const [websiteError, setWebsiteError] = useState(false);
-  const [now, setNow] = useState(Date.now);
   const stateRequest = useRef(0);
   const theme = usePanelTheme(shownCount);
   const queryClient = useQueryClient();
@@ -944,7 +1007,6 @@ export function TrayPanel() {
       const next = await trayPanelApi.state();
       if (request !== stateRequest.current) return;
       setWebsiteError(false);
-      setNow(Date.now());
       // 额度刷新会连着通知好几次，内容没变就不重新渲染
       const key = JSON.stringify(next);
       if (key === lastState.current) return;
@@ -956,13 +1018,6 @@ export function TrayPanel() {
       console.error("[TrayPanel] 读取托盘面板数据失败", error);
     }
   }, []);
-
-  // Only age cached results while visible. This does not trigger network checks or DB reads.
-  useEffect(() => {
-    if (!panelVisible || tab !== "config") return;
-    const timer = window.setInterval(() => setNow(Date.now()), 2_000);
-    return () => window.clearInterval(timer);
-  }, [panelVisible, tab]);
 
   // 每次弹出：收起子面板、清空搜索，数据另取，热开不让排版等它——取数要读库，启动期的
   // 会话用量导入可能占着库好几秒，等它就是点了没反应。热开先按上次的内容排版显示，
@@ -1069,6 +1124,21 @@ export function TrayPanel() {
     tab === "config"
       ? apps.find((app) => app.app === openApp && !app.addId)
       : undefined;
+  const now = new Date();
+  const mainLabelWidth = shortLabelWidth(apps.map((entry) => entry.quota));
+  const mainHasReset = apps.some((app) => quotaHasReset(app.quota, now));
+  const hasWebsiteStatus =
+    apps.some((app) => app.website != null) ||
+    openEntry?.rows.some((row) => row.provider?.website != null);
+  const hasQuotaReset =
+    mainHasReset ||
+    openEntry?.rows.some((row) => quotaHasReset(row.provider?.quota, now));
+  const clockInterval = hasWebsiteStatus
+    ? 2_000
+    : hasQuotaReset
+      ? 30_000
+      : null;
+  usePanelClock(panelVisible && tab === "config" ? clockInterval : null);
 
   /**
    * 量出两块卡片的高度，算好它们在窗口里的位置，回报给后端摆窗口和玻璃。
@@ -1506,35 +1576,26 @@ export function TrayPanel() {
                   {state.feedback}
                 </div>
               )}
-              {(() => {
-                const quotaNow = new Date();
-                const mainHasReset = apps.some((entry) =>
-                  quotaHasReset(entry.quota, quotaNow),
-                );
-                const mainLabelWidth = shortLabelWidth(
-                  apps.map((entry) => entry.quota),
-                );
-                return apps.map((app) => (
-                  <AppRow
-                    key={app.app}
-                    app={app}
-                    now={now}
-                    websiteError={websiteError}
-                    texts={texts}
-                    active={openEntry?.app === app.app}
-                    side={placement.side}
-                    reserveResetCol={mainHasReset}
-                    labelWidth={mainLabelWidth}
-                    onHover={() => hoverApp(app)}
-                    onLeave={leaveApp}
-                    onOpen={() =>
-                      app.addId
-                        ? action(app.addId)
-                        : openSub(openApp === app.app ? null : app)
-                    }
-                  />
-                ));
-              })()}
+              {apps.map((app) => (
+                <AppRow
+                  key={app.app}
+                  app={app}
+                  now={now}
+                  websiteError={websiteError}
+                  texts={texts}
+                  active={openEntry?.app === app.app}
+                  side={placement.side}
+                  reserveResetCol={mainHasReset}
+                  labelWidth={mainLabelWidth}
+                  onHover={() => hoverApp(app)}
+                  onLeave={leaveApp}
+                  onOpen={() =>
+                    app.addId
+                      ? action(app.addId)
+                      : openSub(openApp === app.app ? null : app)
+                  }
+                />
+              ))}
             </div>
           ) : (
             <Suspense

@@ -36,7 +36,7 @@ pub fn data_dir() -> PathBuf {
     crate::config::get_app_config_dir()
 }
 pub fn device_dir() -> PathBuf {
-    crate::config::get_home_dir().join(".switchplus")
+    crate::config::get_default_app_config_dir()
 }
 
 /// Keep using an installed SwitchPlus database. Both filenames belong to
