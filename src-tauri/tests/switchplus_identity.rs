@@ -100,6 +100,8 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         ("switchplus.db", 29),
         ("cc-switch.db", 30),
         ("switchplus.db", 30),
+        ("cc-switch.db", 31),
+        ("switchplus.db", 31),
     ] {
         let sandbox = tempfile::tempdir().unwrap();
         std::env::set_var("SWITCHPLUS_TEST_HOME", sandbox.path());
@@ -126,8 +128,14 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         // Recreate supported installed layouts, including the v29 proxy CHECK and v30 Qoder migration.
         let old = rusqlite::Connection::open(ours.join(filename)).unwrap();
         for table in ["mcp_servers", "skills"] {
-            old.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN enabled_qoder;"))
-                .unwrap();
+            old.execute_batch(&format!(
+                "ALTER TABLE {table} DROP COLUMN enabled_stepcode;"
+            ))
+            .unwrap();
+            if old_version < 31 {
+                old.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN enabled_qoder;"))
+                    .unwrap();
+            }
         }
         if old_version == 27 {
             for table in ["mcp_servers", "skills"] {
@@ -175,10 +183,12 @@ fn switchplus_upgrade_reopens_existing_data_with_either_filename() {
         let version: i32 = upgraded
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 31);
+        assert_eq!(version, 32);
         for table in ["mcp_servers", "skills"] {
             upgraded
-                .prepare(&format!("SELECT enabled_qoder FROM {table}"))
+                .prepare(&format!(
+                    "SELECT enabled_qoder, enabled_stepcode FROM {table}"
+                ))
                 .unwrap();
         }
         let agy_port: i32 = upgraded
@@ -238,6 +248,7 @@ model_provider = "custom"
         nested: vec![],
         exclusive: vec![],
         outgoing: vec![],
+        keep: vec![],
         route: RouteWrite::Custom(proxy_route_table(
             "SwitchPlus",
             "http://127.0.0.1:15731/v1",

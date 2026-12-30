@@ -102,6 +102,8 @@ pub fn import_provider_from_deeplink(
     // Parse app type
     let app_type = AppType::from_str(&app_str)
         .map_err(|_| AppError::InvalidInput(format!("Invalid app type: {app_str}")))?;
+    // 停用的应用不收：存进去用户也看不到这张卡，更不能写它的客户端文件。
+    crate::scope::require_enabled(&app_type)?;
 
     // Build provider configuration based on app type
     let mut provider = build_provider_from_request(&app_type, &merged_request)?;
@@ -117,6 +119,7 @@ pub fn import_provider_from_deeplink(
             | AppType::Omp
             | AppType::ZCode
             | AppType::Qoder
+            | AppType::StepCode
     ) {
         // Display names may be Unicode, but these apps' native keys must pass their slug rules
         // (DeepSeek Harness only takes lowercase hyphenated ids, MCode ASCII letters and digits,
@@ -265,7 +268,10 @@ impl ApiFormat {
                 AppType::Claude | AppType::ClaudeDesktop | AppType::Codex | AppType::GrokBuild,
                 OpenAiResponses,
             ) => Some("openai_responses"),
-            (AppType::Claude | AppType::ClaudeDesktop, GeminiNative) => Some("gemini_native"),
+            (
+                AppType::Claude | AppType::ClaudeDesktop | AppType::Codex | AppType::GrokBuild,
+                GeminiNative,
+            ) => Some("gemini_native"),
             (AppType::Codex | AppType::GrokBuild, Anthropic) => Some("anthropic"),
             (AppType::Gemini, GeminiNative) => Some("gemini_native"),
             (AppType::Agy, GeminiNative) => Some(crate::live::project::agy::WIRE_GENAI),
@@ -275,15 +281,30 @@ impl ApiFormat {
             (AppType::OpenCode, OpenAiResponses) => Some("@ai-sdk/openai"),
             (AppType::OpenCode, GeminiNative) => Some("@ai-sdk/google"),
             (
-                AppType::OpenClaw | AppType::Pi | AppType::Omp | AppType::Mcode | AppType::Dsh,
+                AppType::OpenClaw
+                | AppType::Pi
+                | AppType::Omp
+                | AppType::Mcode
+                | AppType::Dsh
+                | AppType::StepCode,
                 Anthropic,
             ) => Some("anthropic-messages"),
             (
-                AppType::OpenClaw | AppType::Pi | AppType::Omp | AppType::Mcode | AppType::Dsh,
+                AppType::OpenClaw
+                | AppType::Pi
+                | AppType::Omp
+                | AppType::Mcode
+                | AppType::Dsh
+                | AppType::StepCode,
                 OpenAiChat,
             ) => Some("openai-completions"),
             (
-                AppType::OpenClaw | AppType::Pi | AppType::Omp | AppType::Mcode | AppType::Dsh,
+                AppType::OpenClaw
+                | AppType::Pi
+                | AppType::Omp
+                | AppType::Mcode
+                | AppType::Dsh
+                | AppType::StepCode,
                 OpenAiResponses,
             ) => Some("openai-responses"),
             (AppType::OpenClaw | AppType::Pi | AppType::Omp, GeminiNative) => {
@@ -303,7 +324,7 @@ impl ApiFormat {
             (AppType::Copilot, OpenAiChat) => Some("completions"),
             (AppType::Copilot, OpenAiResponses) => Some("responses"),
             (AppType::WorkBuddy, OpenAiChat) => Some("openai-completions"),
-            // ZCode 卡片的 `kind` 是 CC Switch 自己的取值（anthropic / openai-compatible /
+            // ZCode 卡片的 `kind` 是 SwitchPlus 自己的取值（anthropic / openai-compatible /
             // openai），写盘时再由 zcode_config 换成 ZCode 原生的 api.type。
             (AppType::ZCode, Anthropic) => Some("anthropic"),
             (AppType::ZCode, OpenAiChat) => Some("openai-compatible"),
@@ -376,7 +397,7 @@ pub(super) fn check_link_values(
     if !app_type.spec().additive {
         return Ok(());
     }
-    let is_pi = matches!(app_type, AppType::Pi);
+    let is_pi = matches!(app_type, AppType::Pi | AppType::StepCode);
     let fields = [
         ("name", request.name.as_deref()),
         ("endpoint", request.endpoint.as_deref()),
@@ -403,7 +424,7 @@ pub(super) fn check_link_values(
 /// omp 会把这个 `apiKey` 换成别的值：`!` 开头的命令、看起来是环境变量名的值，或本机此刻就能
 /// 按环境变量 / `.env` 解析成别的东西的值（用 omp 自己的解析规则判断）。
 ///
-/// 只靠最后一条不够：omp 常在终端里运行，环境和图形界面启动的 CC Switch 不同，`TOKEN` 这种
+/// 只靠最后一条不够：omp 常在终端里运行，环境和图形界面启动的 SwitchPlus 不同，`TOKEN` 这种
 /// 名字导入时查不到、运行时却能查到。所以没有小写字母的标识符（`TOKEN`、`GITHUB_TOKEN`）一律
 /// 当变量名拒绝；真实 Key 多带 `-`、`.` 或小写字母，全大写字母数字的 Key 要在编辑器里手动填。
 fn is_omp_key_reference(value: &str) -> bool {
@@ -463,6 +484,7 @@ pub(crate) fn build_provider_from_request(
         }
         AppType::Agy => build_agy_settings(request, api_format)?,
         AppType::Omp => build_omp_settings(request, api_format)?,
+        AppType::StepCode => build_stepcode_settings(request, api_format)?,
     };
 
     // Build usage script configuration if provided
@@ -855,47 +877,74 @@ fn build_codex_settings(request: &DeepLinkImportRequest) -> Result<serde_json::V
         provider_display_name
     };
 
-    // Model name: use deeplink model or default
-    let model_name = request
-        .model
-        .as_deref()
-        .unwrap_or("gpt-5-codex")
-        .to_string();
-
     // Endpoint: normalize trailing slashes (use primary endpoint only)
     let endpoint = get_primary_endpoint(request)
         .trim()
         .trim_end_matches('/')
         .to_string();
 
-    let link_config = match decode_link_config(request)? {
-        Some(config) => codex_link::config_text(&config)?,
+    let decoded_config = decode_link_config(request)?;
+    let is_json_config = !request
+        .config_format
+        .as_deref()
+        .is_some_and(|fmt| fmt.trim().eq_ignore_ascii_case("toml"));
+    let link_config = match &decoded_config {
+        Some(config) => codex_link::config_text(config)?,
         None => None,
     };
-    if let Some(text) = link_config {
-        let config = CodexLinkConfig::parse(&text)?.render(
+    let parsed_link = link_config
+        .as_deref()
+        .map(CodexLinkConfig::parse)
+        .transpose()?;
+    let explicit_model = request
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| parsed_link.as_ref().and_then(CodexLinkConfig::model));
+    let catalog = if is_json_config {
+        codex_link::model_catalog(
+            decoded_config
+                .as_ref()
+                .and_then(|config| config.get("modelCatalog")),
+            explicit_model.as_deref(),
+        )?
+    } else {
+        None
+    };
+
+    // Model name: URL param > embedded config.toml > first modelCatalog entry > default
+    let model_name = explicit_model
+        .or_else(|| catalog.as_ref().map(|(first, _)| first.clone()))
+        .unwrap_or_else(|| "gpt-5-codex".to_string());
+
+    let mut settings = if let Some(parsed) = parsed_link {
+        let config = parsed.render(
             &provider_display_name,
             &endpoint,
             &model_name,
             request.api_key.as_deref().unwrap_or_default(),
         )?;
-        return Ok(json!({
+        json!({
             "auth": {
                 "OPENAI_API_KEY": request.api_key,
             },
             "config": config
-        }));
-    }
+        })
+    } else {
+        let provider_display_name =
+            toml_edit::Value::from(provider_display_name.as_str()).to_string();
+        let model_name = toml_edit::Value::from(model_name.as_str()).to_string();
+        let endpoint = toml_edit::Value::from(endpoint.as_str()).to_string();
+        let reasoning_effort =
+            codex_link::default_reasoning_effort(catalog.as_ref().map(|(_, catalog)| catalog));
 
-    let provider_display_name = toml_edit::Value::from(provider_display_name.as_str()).to_string();
-    let model_name = toml_edit::Value::from(model_name.as_str()).to_string();
-    let endpoint = toml_edit::Value::from(endpoint.as_str()).to_string();
-
-    // Build config.toml content
-    let config_toml = format!(
-        r#"model_provider = "switchplus"
+        // Build config.toml content
+        let config_toml = format!(
+            r#"model_provider = "custom"
 model = {model_name}
-model_reasoning_effort = "high"
+model_reasoning_effort = "{reasoning_effort}"
 
 [model_providers.switchplus]
 name = {provider_display_name}
@@ -903,14 +952,21 @@ base_url = {endpoint}
 wire_api = "responses"
 requires_openai_auth = true
 "#
-    );
+        );
 
-    Ok(json!({
-        "auth": {
-            "OPENAI_API_KEY": request.api_key,
-        },
-        "config": config_toml
-    }))
+        json!({
+            "auth": {
+                "OPENAI_API_KEY": request.api_key,
+            },
+            "config": config_toml
+        })
+    };
+
+    if let Some((_, model_catalog)) = catalog {
+        settings["modelCatalog"] = model_catalog;
+    }
+
+    Ok(settings)
 }
 
 /// Copilot CLI 自带模型卡：链接指定首选模型，保留内嵌配置中的其他模型。
@@ -1263,10 +1319,10 @@ fn build_additive_app_settings(
 /// Emitting camelCase here — as the OpenClaw path does — would poison the
 /// YAML with unknown root fields the Hermes runtime ignores.
 ///
-/// `api_mode` is always written explicitly. Deeplinks have no field to carry
-/// it, so we default to `chat_completions` (the most widely compatible
-/// protocol) and let the user adjust via the UI after import. We never rely
-/// on Hermes' built-in URL heuristics, which only recognize a handful of
+/// `api_mode` is always written explicitly, derived from `api_format` via
+/// `native_protocol(&AppType::Hermes, api_format)` (defaulting to
+/// `chat_completions` when `apiFormat` is omitted from the deeplink). We never
+/// rely on Hermes' built-in URL heuristics, which only recognize a handful of
 /// official endpoints.
 fn build_hermes_settings(
     request: &DeepLinkImportRequest,
@@ -1418,7 +1474,7 @@ fn build_kimi_settings(
 }
 
 /// Qoder 的 `settings.json.providers` 节点：一家供应商、链接里的一个模型；Key 原样写入
-/// （也可以是 `${ENV}` 引用）。不支持的协议（Gemini 原生）在解析链接时就被拒。
+/// （不支持 `${ENV}` 等动态引用）。不支持的协议（Gemini 原生）在解析链接时就被拒。
 fn build_qoder_settings(
     request: &DeepLinkImportRequest,
     api_format: Option<ApiFormat>,
@@ -1449,7 +1505,7 @@ fn namespace_kimi_models(settings: &mut serde_json::Value, id: &str) {
     }
 }
 
-/// Oh My Pi 的 models.yml 节点：和 Pi 一样只写一个模型，但没有 `name` 字段（显示名在 CC Switch）。
+/// Oh My Pi 的 models.yml 节点：和 Pi 一样只写一个模型，但没有 `name` 字段（显示名在 SwitchPlus）。
 fn build_omp_settings(
     request: &DeepLinkImportRequest,
     api_format: Option<ApiFormat>,
@@ -1459,6 +1515,20 @@ fn build_omp_settings(
         "baseUrl": get_primary_endpoint(request),
         "apiKey": request.api_key.clone().unwrap_or_default(),
         "api": native_protocol(&AppType::Omp, api_format),
+        "models": [{ "id": model, "name": model }],
+    }))
+}
+
+/// Step Code 的 `models.json` 供应商节点：和 Oh My Pi 相同形状，不含显示名字段。
+fn build_stepcode_settings(
+    request: &DeepLinkImportRequest,
+    api_format: Option<ApiFormat>,
+) -> Result<serde_json::Value, AppError> {
+    let model = required_link_model(&AppType::StepCode, request)?;
+    Ok(json!({
+        "baseUrl": get_primary_endpoint(request),
+        "apiKey": request.api_key.clone().unwrap_or_default(),
+        "api": native_protocol(&AppType::StepCode, api_format),
         "models": [{ "id": model, "name": model }],
     }))
 }
@@ -1502,9 +1572,9 @@ fn decode_link_config(
     Ok(Some(config_value))
 }
 
-/// Parse and merge configuration from Base64 encoded config or remote URL
+/// Parse and merge configuration from inline Base64-encoded config (remote URLs are not supported)
 ///
-/// Priority: URL params > inline config > remote config
+/// Priority: URL params > inline config
 pub fn parse_and_merge_config(
     request: &DeepLinkImportRequest,
 ) -> Result<DeepLinkImportRequest, AppError> {
@@ -1529,7 +1599,7 @@ pub fn parse_and_merge_config(
         "grokbuild" => merge_grokbuild_config(&mut merged, &config_value)?,
         // Additive mode apps use JSON config directly; pass through as-is
         "openclaw" | "opencode" | "hermes" | "pi" | "mcode" | "kimi" | "dsh" | "omp"
-        | "workbuddy" => {
+        | "workbuddy" | "zcode" | "stepcode" => {
             merge_additive_config(&mut merged, &config_value)?;
             // 从 config 里补来的地址和 Key 同样要查，让确认框当场报错
             if let Ok(app_type) = AppType::from_str(request.app.as_deref().unwrap_or("")) {
@@ -1668,8 +1738,19 @@ fn merge_codex_config(
             request.endpoint = Some(base_url);
         }
     }
-    if request.model.is_none() {
+    if request.model.as_deref().is_none_or(|s| s.trim().is_empty()) {
         request.model = link.as_ref().and_then(CodexLinkConfig::model);
+    }
+    let is_json_config = !request
+        .config_format
+        .as_deref()
+        .is_some_and(|fmt| fmt.trim().eq_ignore_ascii_case("toml"));
+    if is_json_config {
+        let catalog =
+            codex_link::model_catalog(config.get("modelCatalog"), request.model.as_deref())?;
+        if request.model.as_deref().is_none_or(|s| s.trim().is_empty()) {
+            request.model = catalog.map(|(first, _)| first);
+        }
     }
 
     // Auto-fill homepage from endpoint
@@ -1910,16 +1991,18 @@ fn merge_grokbuild_config(
     Ok(())
 }
 
-/// Merge configuration for additive mode apps (OpenClaw, OpenCode)
+/// Merge configuration for additive mode apps (OpenClaw, OpenCode, Hermes, Pi,
+/// Mcode, Kimi, Dsh, Omp, WorkBuddy, ZCode, etc.)
 ///
-/// These apps use JSON config directly, so we only extract common fields
-/// (api_key, endpoint, model) from the config if not already set in URL params.
+/// These apps use JSON config directly, so we extract common fields
+/// (`api_key`, `endpoint`, and inferred `homepage`) from the config if not
+/// already set in URL params.
 fn merge_additive_config(
     request: &mut DeepLinkImportRequest,
     config: &serde_json::Value,
 ) -> Result<(), AppError> {
-    // Extract api_key from config if not provided in URL. MCode / DeepSeek Harness nodes keep it
-    // under `options`, Kimi Code under `provider`.
+    // Extract api_key from config if not provided in URL. MCode / DeepSeek Harness / ZCode nodes
+    // keep it under `options`, Kimi Code under `provider`.
     if request.api_key.as_ref().is_none_or(|s| s.is_empty()) {
         if let Some(api_key) = config
             .get("apiKey")

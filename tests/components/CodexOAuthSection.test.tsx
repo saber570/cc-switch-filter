@@ -69,6 +69,9 @@ vi.mock("@/components/settings/auth/AutoQuotaToggle", () => ({
 vi.mock("@/components/providers/DshAccount", () => ({
   DshAccountLogin: () => <div />,
 }));
+vi.mock("@/components/providers/forms/StepcodeAccountSection", () => ({
+  StepcodeAccountSection: () => <div />,
+}));
 
 describe("CodexOAuthSection", () => {
   let scrollIntoViewDescriptor: PropertyDescriptor | undefined;

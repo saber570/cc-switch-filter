@@ -30,6 +30,19 @@ pub fn get_home_dir() -> PathBuf {
     })
 }
 
+/// Match a sealed application bundle against a known Apple Developer ID.
+#[cfg(target_os = "macos")]
+pub(crate) fn macos_has_developer_signature(bundle: &Path, identifier: &str, team: &str) -> bool {
+    let requirement = format!(
+        r#"=anchor apple generic and identifier "{identifier}" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "{team}""#
+    );
+    std::process::Command::new("/usr/bin/codesign")
+        .args(["--verify", "--strict", "-R", &requirement])
+        .arg(bundle)
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
 /// 检测路径是否为 WSL 网络路径（如 \\wsl$\Ubuntu\... 或 \\wsl.localhost\Ubuntu\...）
 /// 注意：仅检测直接 UNC 路径，映射磁盘符（如 Z: -> \\wsl$\...）无法检测
 #[cfg(windows)]
@@ -534,7 +547,7 @@ pub fn atomic_write_private(path: &Path, data: &[u8]) -> Result<(), AppError> {
     atomic_write_with_unix_mode(path, data, Some(0o600))
 }
 
-fn atomic_write_with_unix_mode(
+pub(crate) fn atomic_write_with_unix_mode(
     path: &Path,
     data: &[u8],
     unix_mode: Option<u32>,
@@ -768,7 +781,7 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
         let mut completed = false;
         let mut last_error = None;
 
-        for _ in 0..3 {
+        for attempt in 0..6 {
             // SAFETY: both path buffers are NUL-terminated UTF-16 and remain alive for the
             // duration of the call. Backup, exclusion, and reserved pointers are intentionally null.
             let replaced_ok = if skip_replace {
@@ -796,6 +809,12 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
             let replace_not_supported =
                 skip_replace || replace_error.raw_os_error() == Some(ERROR_NOT_SUPPORTED as i32);
             if replace_error.kind() != std::io::ErrorKind::NotFound && !replace_not_supported {
+                // A scanner may briefly hold the destination. Preserve ReplaceFileW's
+                // ACL handling; only use rename for the original fallback cases.
+                if matches!(replace_error.raw_os_error(), Some(32 | 1175)) && attempt < 5 {
+                    std::thread::sleep(std::time::Duration::from_millis(10u64 << attempt));
+                    continue;
+                }
                 last_error = Some(replace_error);
                 break;
             }
@@ -809,7 +828,7 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
                     if matches!(
                         source.kind(),
                         std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::PermissionDenied
-                    ) =>
+                    ) || matches!(source.raw_os_error(), Some(32 | 1175)) =>
                 {
                     last_error = Some(source);
                 }
@@ -817,6 +836,10 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
                     last_error = Some(source);
                     break;
                 }
+            }
+
+            if attempt < 5 {
+                std::thread::sleep(std::time::Duration::from_millis(10u64 << attempt));
             }
         }
 

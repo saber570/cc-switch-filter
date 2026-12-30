@@ -1,7 +1,7 @@
 //! Skills 命令层
 //!
 //! v3.10.0+ 统一管理架构：
-//! - 支持三应用开关（Claude/Codex/Gemini）
+//! - 支持多应用启用开关（覆盖所有支持 Skills 的应用）
 //! - SSOT 存储在 ~/.switchplus/skills/
 
 use super::run_db_task;
@@ -94,6 +94,27 @@ pub async fn uninstall_skill_unified(
 ) -> Result<SkillUninstallResult, String> {
     run_db_task(&app_state, move |state| {
         SkillService::uninstall(&state.db, &id).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// 列出主副本已经不在的 Skill（记录还在），返回 ID
+#[tauri::command]
+pub async fn get_missing_skills(app_state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    run_db_task(&app_state, |state| {
+        SkillService::list_missing(&state.db).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// 只移除主副本已经不在的 Skill 记录，返回实际移除的 ID
+#[tauri::command]
+pub async fn remove_missing_skills(
+    ids: Vec<String>,
+    app_state: State<'_, AppState>,
+) -> Result<Vec<String>, String> {
+    run_db_task(&app_state, move |state| {
+        SkillService::remove_missing(&state.db, &ids).map_err(|e| e.to_string())
     })
     .await
 }
@@ -191,10 +212,11 @@ pub async fn discover_repo_skills(
 pub async fn check_skill_updates(
     service: State<'_, SkillServiceState>,
     app_state: State<'_, AppState>,
+    ids: Option<Vec<String>>,
 ) -> Result<SkillUpdateCheckResult, String> {
     service
         .0
-        .check_updates_report(&app_state.db)
+        .check_updates_report(&app_state.db, ids.as_deref())
         .await
         .map_err(|e| e.to_string())
 }
@@ -233,18 +255,18 @@ pub async fn migrate_skill_storage(
     SkillService::migrate_storage(&app_state.db, target).map_err(|e| e.to_string())
 }
 
-/// CC Switch 目录下放 Skill 主副本的位置（改过配置目录就是改后的）
+/// SwitchPlus 目录下放 Skill 主副本的位置（改过配置目录就是改后的）
 fn cc_switch_skills_dir() -> std::path::PathBuf {
     crate::config::get_app_config_dir().join("skills")
 }
 
-/// 「存储与同步」里显示的 CC Switch 目录路径
+/// 「存储与同步」里显示的 SwitchPlus 目录路径
 #[tauri::command]
 pub async fn get_switchplus_skills_dir() -> Result<String, String> {
     Ok(cc_switch_skills_dir().to_string_lossy().to_string())
 }
 
-/// 在系统文件管理器里打开 CC Switch 目录下的 Skills 目录（不存在就先建）
+/// 在系统文件管理器里打开 SwitchPlus 目录下的 Skills 目录（不存在就先建）
 #[tauri::command]
 pub async fn open_switchplus_skills_dir(handle: AppHandle) -> Result<bool, String> {
     let dir = cc_switch_skills_dir();
@@ -268,12 +290,8 @@ pub async fn open_skill_dir(handle: AppHandle, directory: String) -> Result<bool
 
 /// 搜索 skills.sh 公共目录
 #[tauri::command]
-pub async fn search_skills_sh(
-    query: String,
-    limit: usize,
-    offset: usize,
-) -> Result<SkillsShSearchResult, String> {
-    SkillService::search_skills_sh(&query, limit, offset)
+pub async fn search_skills_sh(query: String, limit: usize) -> Result<SkillsShSearchResult, String> {
+    SkillService::search_skills_sh(&query, limit)
         .await
         .map_err(|e| e.to_string())
 }

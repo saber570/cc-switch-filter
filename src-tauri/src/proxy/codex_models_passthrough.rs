@@ -386,6 +386,7 @@ mod tests {
         assert!(with("Bearer chatgpt-token"));
         assert!(with("bearer chatgpt-token"));
         assert!(!with("Bearer PROXY_MANAGED"));
+        assert!(!with("Bearer SWITCHPLUS_PROXY_MANAGED"));
         assert!(!with("Basic abc"));
         assert!(!with("Bearer"));
         assert!(!has_codex_login(&HeaderMap::new()));

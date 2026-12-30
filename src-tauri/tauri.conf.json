@@ -32,18 +32,14 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:",
-      "assetProtocol": {
-        "enable": true,
-        "scope": []
-      }
+      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
-    "copyright": "Copyright (c) 2025 Jason Young",
+    "copyright": "Copyright (c) 2025-2026 Jason Young",
     "category": "DeveloperTool",
     "shortDescription": "AI provider manager and router",
     "longDescription": "SwitchPlus manages AI providers and routes requests for Codex, Claude Code, Gemini CLI and other clients.",
@@ -72,12 +68,17 @@
     },
     "publisher": "chow",
     "homepage": "https://github.com/saber570/cc-switch-filter",
-    "resources": ["../LICENSE", "../THIRD_PARTY_NOTICES.md"]
+    "resources": [
+      "../LICENSE",
+      "../THIRD_PARTY_NOTICES.md"
+    ]
   },
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["switchplus"]
+        "schemes": [
+          "switchplus"
+        ]
       }
     }
   }

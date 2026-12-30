@@ -197,10 +197,6 @@ const AgentsDefaultsPanel: React.FC = () => {
 
   return (
     <div className="px-6 pt-4 pb-8">
-      <p className="text-sm text-fg-2 mb-6">
-        {t("openclaw.agents.description")}
-      </p>
-
       {hasLegacyTimeout && (
         <Alert className="mb-4 border-transparent bg-warning-soft">
           <TriangleAlert className="h-4 w-4" />
@@ -244,7 +240,10 @@ const AgentsDefaultsPanel: React.FC = () => {
                   setPrimaryModel(v === UNSET_SENTINEL ? "" : v)
                 }
               >
-                <SelectTrigger className="font-mono text-xs">
+                <SelectTrigger
+                  className="font-mono text-xs"
+                  aria-label={t("openclaw.agents.primaryModel")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -259,9 +258,6 @@ const AgentsDefaultsPanel: React.FC = () => {
                 </SelectContent>
               </Select>
             )}
-            <p className="text-xs text-fg-2 mt-1">
-              {t("openclaw.agents.primaryModelHint")}
-            </p>
           </div>
 
           {/* Fallback Models */}
@@ -290,7 +286,10 @@ const AgentsDefaultsPanel: React.FC = () => {
                         )
                       }
                     >
-                      <SelectTrigger className="font-mono text-xs flex-1">
+                      <SelectTrigger
+                        className="font-mono text-xs flex-1"
+                        aria-label={`${t("openclaw.agents.fallbackModels")} ${index + 1}`}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

@@ -66,7 +66,7 @@ pub(crate) fn write_and_commit<T>(
         if let Some(expected) = &written {
             if snapshot(path)? != *expected {
                 return Err(AppError::Conflict(format!(
-                    "Config changed after CC Switch wrote it; refusing to roll back {}",
+                    "Config changed after SwitchPlus wrote it; refusing to roll back {}",
                     path.display()
                 )));
             }
@@ -660,7 +660,7 @@ mod tests {
         let mut refreshed = ProviderService::list(&state, AppType::Mcode).unwrap();
         let mut edited = refreshed.swap_remove(&provider.id).unwrap();
         assert_eq!(edited.name, "Renamed in MCode");
-        edited.notes = Some("Edited in CC Switch".into());
+        edited.notes = Some("Edited in SwitchPlus".into());
         ProviderService::update(&state, AppType::Mcode, None, edited).unwrap();
         assert_eq!(
             get_providers().unwrap()[&provider.id]["name"],
@@ -719,7 +719,7 @@ mod capability_tests {
             original
         );
         McpService::upsert_server(&state, server).unwrap();
-        crate::mcp::mcode::import(&state).unwrap();
+        crate::mcp::mcode::import(&state, None).unwrap();
         assert!(!db.get_all_mcp_servers().unwrap()["keep"].apps.mcode);
         let path = crate::prompt_files::prompt_file_path(&AppType::Mcode).unwrap();
         fs::write(
@@ -776,7 +776,7 @@ mod capability_tests {
             .unwrap()
             .join("switchplus-validation");
         fs::create_dir_all(&skill_dir).unwrap();
-        fs::write(skill_dir.join("SKILL.md"),"---\nname: switchplus-validation\ndescription: Use when asked to validate the CC Switch MCode integration.\n---\nCall the switchplus-validation MCP tool validation_proof. Write its exact result into mcp-proof.txt. Write SKILL-INSTRUCTION-OK into skill-proof.txt. Fix the project bug and run its test.\n").unwrap();
+        fs::write(skill_dir.join("SKILL.md"),"---\nname: switchplus-validation\ndescription: Use when asked to validate the SwitchPlus MCode integration.\n---\nCall the switchplus-validation MCP tool validation_proof. Write its exact result into mcp-proof.txt. Write SKILL-INSTRUCTION-OK into skill-proof.txt. Fix the project bug and run its test.\n").unwrap();
         SkillService::sync_to_app_dir("switchplus-validation", &AppType::Mcode).unwrap();
         assert!(data_dir()
             .join("skills/switchplus-validation/SKILL.md")
