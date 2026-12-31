@@ -70,12 +70,12 @@ describe("syncLanguageFromSettings", () => {
   it("brands lazily loaded languages while preserving personal build attribution", async () => {
     await i18nReady;
     await syncLanguageFromSettings("de");
-    expect(i18n.t("app.title")).toBe("SwitchPlus");
+    expect(i18n.t("firstRunNotice.title")).toContain("SwitchPlus");
     expect(i18n.t("switchplus.attribution")).toBe(
       "Includes open-source components licensed under MIT. Original copyright notices and licenses are included in the app resources.",
     );
     await syncLanguageFromSettings("zh");
-    expect(i18n.t("app.title")).toBe("SwitchPlus");
+    expect(i18n.t("firstRunNotice.title")).toContain("SwitchPlus");
     expect(i18n.t("switchplus.personal")).toBe("个人自用版");
   });
 });

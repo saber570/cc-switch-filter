@@ -10,9 +10,9 @@ import {
 import { getPiThinkingProfile } from "./piThinkingProfiles";
 
 /**
- * 只给 WorkBuddy 用的预设：这些供应商在 Pi 里走别的协议或没有预设，但有 OpenAI Chat
- * Completions 接口。写成 Pi 的形状，和 Pi 预设走同一套转换；不改 Pi 预设本身，Kimi Code、
- * Qoder CLI 等也从它派生。
+ * 走 Chat Completions 的客户端（WorkBuddy，以及 ZCode、CodeBuddy 的赞助商）用的预设：
+ * 这些供应商在 Pi 里走别的协议或没有预设，但有 OpenAI Chat Completions 接口。写成 Pi 的形状，
+ * 和 Pi 预设走同一套转换；不改 Pi 预设本身，Kimi Code、Qoder CLI 等也从它派生。
  *
  * 官网、Key 链接、图标、赞助标记按 `name` 从已有预设取，这里只写 Chat 地址和模型。
  * 地址于 2026-12-07 核对（AICodeMirror、AWS Bedrock 于 2026-12-10 补）：
@@ -21,7 +21,9 @@ import { getPiThinkingProfile } from "./piThinkingProfiles";
  * 不收的：OpenModel 文档写明不提供 Chat Completions；RelaxyCode 没有 Chat 接口；Azure OpenAI、
  * Microsoft Foundry 要填自己的部署名（Foundry 上 Claude 也只走 Messages），且 GPT 带工具时不能
  * 思考；Tencent Hunyuan 和已有的 Tencent TokenHub 是同一个地址；TeamoRouter Claude 和已有的
- * TeamoRouter 是同一个 Chat 地址，Chat 上只放 GPT。
+ * TeamoRouter 是同一个 Chat 地址，Chat 上只放 GPT；Command Code 的套餐自 2026-12-23 起
+ * 要求会话 ID（commandcode.ai/docs/provider），WorkBuddy 只发 `x-conversation-id`，不在它认的
+ * 名单里，models.json 也不能给单个模型加请求头，等它认了再加回。
  */
 interface ChatPreset
   extends Partial<
@@ -46,8 +48,14 @@ const claudeModels = (): PiPresetModel[] => [
 ];
 
 const kimiForCodingModels = (): PiPresetModel[] => [
+  {
+    ...piModel("moonshotai/kimi-k3.2-flash", { id: "k3.2-flash" }),
+    thinkingLevelMap: getPiThinkingProfile("kimi3").map, // low / high / max，关不掉思考
+  },
   piModel("moonshotai/kimi-k2.7-code", {
     id: "kimi-for-coding",
+    // K2.8 Preview，官方文档各档会员都是 1M（2026-12-25 核对）；其余参数仍沿用 K2.7 Code
+    contextWindow: 1048576,
     maxTokens: 32768,
   }),
 ];
@@ -58,6 +66,7 @@ const qwenCodingPlanModels = (): PiPresetModel[] => [
 ];
 
 const stepFunApiModels = (): PiPresetModel[] => [
+  piModel("stepfun/step-5", { id: "step-5" }),
   piModel("stepfun/step-3.7-flash", { id: "step-3.7-flash" }),
   piModel("stepfun/step-3.5-flash", { id: "step-3.5-flash" }),
 ];
@@ -85,17 +94,17 @@ const model = (
 // 同一地址也提供 Chat Completions 的中转，模型用各家 GPT 分组的 gpt-6.2-sol。
 const GPT_RELAYS: [name: string, baseUrl: string, modelId?: string][] = [
   ["88API", "https://api.88api.net/v1"],
-  ["9527CODE", "https://9527.codes/v1"],
+  ["9527CODE", "https://9527code.fun/v1"],
   // Key 按产品分开，用 Codex 那把 GPT Key；Chat 路径上 gpt-6.2-sol 能过模型路由（假 Key 报
   // Key 无效，假模型名报 MODEL_ROUTE_NOT_FOUND）
-  ["AICodeMirror", "https://api.aicodemirror.ai/v1"],
+  ["AICodeMirror", "https://api.aicodemirror.net/v1"],
   ["AICodeWith", "https://api.aicodewith.ai/v1"],
   ["AICoding", "https://api.aicoding.inc/v1"],
   ["AIComing", "https://api.aicoming.top/v1"],
   ["AIGoCode", "https://api.aigocode.dev/v1"],
   ["AiHubMix", "https://aihubmix.com/v1"],
   ["AllTokens", "https://alltokens.cc/v1"],
-  ["APIKEY.FUN", "https://api.apikey.fan/v1"],
+  ["APIKEY.FUN", "https://ai.api.tm/v1"],
   ["APIONE", "https://api.apione.ai/v1"],
   ["BotCF", "https://botcf.com/v1"],
   ["BuyToken", "https://api.buytoken.work/v1"],
@@ -103,6 +112,7 @@ const GPT_RELAYS: [name: string, baseUrl: string, modelId?: string][] = [
   ["ClaudeCN", "https://claudecn.top/v1"],
   ["CrazyRouter", "https://cn.crazyrouter.com/v1"],
   ["Cubence", "https://api.cubence.com/v1"],
+  ["DeepRouter", "https://deeprouter.top/v1"],
   ["DMXAPI", "https://www.dmxapi.cn/v1"],
   ["E-FlowCode", "https://e-flowcode.cc/v1"],
   ["GrooRoute Pro", "https://grooroute.pro/v1"],
@@ -111,13 +121,12 @@ const GPT_RELAYS: [name: string, baseUrl: string, modelId?: string][] = [
   ["Micu", "https://www.micuapi.ai/v1"],
   ["Modelflare", "https://modelflare.dev/v1"],
   ["NekoCode", "https://nekoapi.ai/v1"],
-  ["OspreyAI", "https://open.ospreyai.cn/v1"],
-  ["PackyCode", "https://www.packyapi.ai/v1"],
+  ["PackyCode", "https://www.packyapi.net/v1"],
   // 文档（docs.pipellm.ai/guides/chat.md）的 Chat 地址是 api，不是其他应用用的 cc-api
   ["PIPELLM", "https://api.pipellm.ai/v1"],
   // 网关先验 Key 再分路由，探测不出路径；首页写明支持 Chat Completions，地址用 GPT 分组的
   ["RightCode", "https://www.rightapi.ai/codex/v1"],
-  ["RunAPI", "https://runapi.host/v1"],
+  ["RunAPI", "https://runapi.site/v1"],
   ["RunToken", "https://www.runtoken.ai/v1"],
   [
     "Shengsuanyun",
@@ -142,13 +151,13 @@ const CHAT_PRESETS: ChatPreset[] = [
   })),
   {
     name: "PatewayAI",
-    providerKey: "cc-switch-pateway-ai",
+    providerKey: "switchplus-pateway-ai",
     baseUrl: "https://api.pateway.ai/v1",
     models: gpt62(),
   },
   {
     name: "XycAi",
-    providerKey: "cc-switch-xycai",
+    providerKey: "switchplus-xycai",
     baseUrl: "https://apicdn.xycai.us/v1",
     models: gpt62(),
   },
@@ -161,13 +170,13 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "SoruxGPT Coding Plan",
-    providerKey: "cc-switch-soruxgpt-coding",
+    providerKey: "switchplus-soruxgpt-coding",
     baseUrl: "https://app.soruxgpt.com/api/codex",
     models: gpt62(),
   },
   {
     name: "Compshare",
-    providerKey: "cc-switch-compshare",
+    providerKey: "switchplus-compshare",
     baseUrl: "https://api.modelverse.cn/v1",
     models: [
       ...gpt62(),
@@ -180,14 +189,14 @@ const CHAT_PRESETS: ChatPreset[] = [
   {
     // 每个路径都先验 Key，探测不出；官网写明兼容 OpenAI 格式，Hermes 预设同此地址走 Chat
     name: "Compshare Coding Plan",
-    providerKey: "cc-switch-compshare-coding",
+    providerKey: "switchplus-compshare-coding",
     baseUrl: "https://cp.compshare.cn/v1",
     models: gpt62(),
   },
   {
     // 公开价格表没有 gpt-6.2-sol，各模型都标了 openai 接口
     name: "ClaudeAPI",
-    providerKey: "cc-switch-claudeapi",
+    providerKey: "switchplus-claudeapi",
     baseUrl: "https://gw.apito.ai/v1",
     models: [
       ...claudeModels(),
@@ -196,7 +205,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "JieKou AI",
-    providerKey: "cc-switch-jiekou",
+    providerKey: "switchplus-jiekou",
     baseUrl: "https://api.jiekou.ai/openai/v1",
     models: claudeModels(),
   },
@@ -216,11 +225,11 @@ const CHAT_PRESETS: ChatPreset[] = [
     ],
   },
   {
-    // Zen 的 GPT 只走 Responses、Claude 只走 Messages（opencode.ai/zen/v1/models），
+    // Zen 的 GPT 只走 Responses、Claude 只走 Messages（opencode.ai/inference/openai/v1/models），
     // Chat 只有开源和国产模型
     name: "OpenCode Zen",
-    providerKey: "cc-switch-opencode-zen",
-    baseUrl: "https://opencode.ai/zen/v1",
+    providerKey: "switchplus-opencode-zen",
+    baseUrl: "https://opencode.ai/inference/openai/v1",
     models: [
       piModel("zai/glm-5.3", { id: "glm-5.3" }),
       piModel("moonshotai/kimi-k3", { id: "kimi-k3" }),
@@ -230,20 +239,8 @@ const CHAT_PRESETS: ChatPreset[] = [
     ],
   },
   {
-    // Claude 只走 Messages，不列
-    name: "Command Code",
-    providerKey: "cc-switch-command-code",
-    baseUrl: "https://api.commandcode.ai/provider/v1",
-    models: [
-      ...gpt62(),
-      model("deepseek/deepseek-v4.1-flash", 1000000, { reasoning: true }),
-      piModel("moonshotai/kimi-k3", { id: "moonshotai/Kimi-K3" }),
-      piModel("qwen/qwen3.8-max", { id: "Qwen/Qwen3.8-Max" }),
-    ],
-  },
-  {
     name: "Together AI",
-    providerKey: "cc-switch-together",
+    providerKey: "switchplus-together",
     baseUrl: "https://api.together.xyz/v1",
     models: [
       piModel("qwen/qwen3.7-max", { id: "Qwen/Qwen3.7-Max" }),
@@ -259,7 +256,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "SiliconFlow",
-    providerKey: "cc-switch-siliconflow",
+    providerKey: "switchplus-siliconflow",
     baseUrl: "https://api.siliconflow.cn/v1",
     models: [
       model("deepseek-ai/DeepSeek-V4-Flash", 1048576, {
@@ -270,13 +267,13 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "SiliconFlow en",
-    providerKey: "cc-switch-siliconflow-en",
+    providerKey: "switchplus-siliconflow-en",
     baseUrl: "https://api.siliconflow.com/v1",
     models: [piModel("minimax/minimax-m3", { id: "MiniMaxAI/MiniMax-M3" })],
   },
   {
     name: "Fireworks AI",
-    providerKey: "cc-switch-fireworks",
+    providerKey: "switchplus-fireworks",
     baseUrl: "https://api.fireworks.ai/inference/v1",
     models: [
       piModel("zai/glm-5.3", { id: "accounts/fireworks/models/glm-5p3" }),
@@ -304,7 +301,7 @@ const CHAT_PRESETS: ChatPreset[] = [
     // 账户 ID 要自己替换。GPT 在 Chat 上带工具时不能思考，WorkBuddy 只对 OpenAI / Azure 的
     // 域名去掉思考参数，所以这里不列 GPT
     name: "Cloudflare AI Gateway",
-    providerKey: "cc-switch-cloudflare",
+    providerKey: "switchplus-cloudflare",
     baseUrl:
       "https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1",
     models: [piModel("moonshotai/kimi-k3", { id: "moonshotai/kimi-k3" })],
@@ -314,7 +311,7 @@ const CHAT_PRESETS: ChatPreset[] = [
     // 开源模型；用 mantle 而不是 bedrock-runtime/openai/v1，因为 gpt-oss 的模型卡只在 mantle 上
     // 写了工具调用。区域默认 us-east-1，Key 和模型开通在别的区域要改地址
     name: "AWS Bedrock (API Key)",
-    providerKey: "cc-switch-aws-bedrock-api-key",
+    providerKey: "switchplus-aws-bedrock-api-key",
     baseUrl: "https://bedrock-mantle.us-east-1.api.aws/v1",
     models: [piModel("openai/gpt-oss-120b", { id: "openai.gpt-oss-120b" })],
   },
@@ -322,17 +319,22 @@ const CHAT_PRESETS: ChatPreset[] = [
     // GPT 在 Chat 上带工具时不能思考，WorkBuddy 会对 api.openai.com 去掉思考参数，
     // 所以这里不提供思考开关
     name: "OpenAI API",
-    providerKey: "cc-switch-openai-api",
+    providerKey: "switchplus-openai-api",
     baseUrl: "https://api.openai.com/v1",
     models: [
-      piModel("openai/gpt-6.1-sol", { id: "gpt-6.1-sol", reasoning: false }),
+      // 2026-12-11。WorkBuddy 会对 api.openai.com 去掉思考参数，所以仍关闭思考。
+      piModel("openai/gpt-6.2-sol", { id: "gpt-6.2-sol", reasoning: false }),
+      piModel("openai/gpt-6.3-astra", {
+        id: "gpt-6.3-astra",
+        reasoning: false,
+      }),
       piModel("openai/gpt-6-luna", { id: "gpt-6-luna", reasoning: false }),
     ],
   },
   {
     // 工具调用要回传的 thought_signature 由 WorkBuddy 按域名处理
     name: "Gemini",
-    providerKey: "cc-switch-gemini",
+    providerKey: "switchplus-gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     models: [
       model("gemini-4-carbon", 1048576, {
@@ -344,7 +346,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "xAI (Grok)",
-    providerKey: "cc-switch-xai",
+    providerKey: "switchplus-xai",
     baseUrl: "https://api.x.ai/v1",
     models: [
       model("grok-4.7", 500000, { reasoning: true, input: ["text", "image"] }),
@@ -365,7 +367,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   {
     // Hermes 里是它的官方供应商；WorkBuddy 的 official 专指 WorkBuddy 登录卡
     name: "Nous Research",
-    providerKey: "cc-switch-nous",
+    providerKey: "switchplus-nous",
     category: "third_party",
     baseUrl: "https://inference-api.nousresearch.com/v1",
     models: [model("Hermes-4-405B", 131072), model("Hermes-4-70B", 131072)],
@@ -382,7 +384,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "千问AI平台 Coding Plan",
-    providerKey: "cc-switch-qianwenai-coding-plan",
+    providerKey: "switchplus-qianwenai-coding-plan",
     baseUrl: "https://coding.dashscope.aliyuncs.com/v1",
     models: qwenCodingPlanModels(),
   },
@@ -393,32 +395,32 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "StepFun API",
-    providerKey: "cc-switch-step-fun-api",
+    providerKey: "switchplus-step-fun-api",
     baseUrl: "https://api.stepfun.com/v1",
     models: stepFunApiModels(),
   },
   {
     name: "StepFun API en",
-    providerKey: "cc-switch-step-fun-api-en",
+    providerKey: "switchplus-step-fun-api-en",
     baseUrl: "https://api.stepfun.ai/v1",
     models: stepFunApiModels(),
   },
   {
     name: "Baidu Qianfan",
-    providerKey: "cc-switch-qianfan",
+    providerKey: "switchplus-qianfan",
     baseUrl: "https://qianfan.baidubce.com/v2",
     models: [model("deepseek-v4-flash", 1048576, { reasoning: true })],
   },
   {
     name: "Baidu Qianfan Coding Plan",
-    providerKey: "cc-switch-qianfan-coding",
+    providerKey: "switchplus-qianfan-coding",
     baseUrl: "https://qianfan.baidubce.com/v2/coding",
     models: [model("qianfan-code-latest", 131072, { reasoning: true })],
   },
   {
     // 窗口和思考档位同 Codex 预设（也走 Chat）
     name: "Baidu Qianfan Token Plan",
-    providerKey: "cc-switch-qianfan-token-plan",
+    providerKey: "switchplus-qianfan-token-plan",
     baseUrl: "https://qianfan.baidubce.com/v2/tokenplan/personal",
     models: [
       model("deepseek-v4-flash", 1048576, {
@@ -433,7 +435,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   {
     // Chat 是 /v2，/v1 是 Responses
     name: "Astron Coding Plan",
-    providerKey: "cc-switch-astron-coding",
+    providerKey: "switchplus-astron-coding",
     family: "astron",
     planKey: "codingPlan",
     baseUrl: "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
@@ -441,7 +443,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   },
   {
     name: "Astron MaaS",
-    providerKey: "cc-switch-astron-maas",
+    providerKey: "switchplus-astron-maas",
     baseUrl: "https://maas-api.cn-huabei-1.xf-yun.com/v2",
     // 窗口没核对，按 Claude 预设说明里 256K 的输入输出上限以内取 200K
     models: [model("spark-x2.6", 200000)],
@@ -449,7 +451,7 @@ const CHAT_PRESETS: ChatPreset[] = [
   {
     // 默认端口 b11521 起为 9931，更早的版本、Homebrew 与 Docker 仍是 8080
     name: "llama.cpp",
-    providerKey: "cc-switch-llama-cpp",
+    providerKey: "switchplus-llama-cpp",
     baseUrl: "http://127.0.0.1:9931/v1",
     models: [
       model("ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF", 262144, {

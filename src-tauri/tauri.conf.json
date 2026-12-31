@@ -8,7 +8,8 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:3000",
     "beforeDevCommand": "corepack pnpm run dev:renderer",
-    "beforeBuildCommand": "corepack pnpm run build:renderer"
+    "beforeBuildCommand": "corepack pnpm run build:renderer",
+    "removeUnusedCommands": true
   },
   "app": {
     "macOSPrivateApi": true,
@@ -32,18 +33,14 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:",
-      "assetProtocol": {
-        "enable": true,
-        "scope": []
-      }
+      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "createUpdaterArtifacts": false,
-    "copyright": "Copyright (c) 2025 Jason Young",
+    "copyright": "Copyright (c) 2025-2026 Jason Young",
     "category": "DeveloperTool",
     "shortDescription": "AI provider manager and router",
     "longDescription": "SwitchPlus manages AI providers and routes requests for Codex, Claude Code, Gemini CLI and other clients.",

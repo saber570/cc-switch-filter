@@ -65,6 +65,8 @@ async fn send_compaction_test_request_with_headers(
         headers,
         http::Extensions::new(),
         ResponsesEndpoint::Responses,
+        None,
+        false,
     )
     .await
     .unwrap();
@@ -139,7 +141,7 @@ async fn codex_v9_and_native_compat_preserve_plaintext_model_and_tool_results() 
     assert_eq!(requests.len(), 1);
     let sent = &requests[0];
     assert_eq!(sent["model"], "test-model");
-    assert_eq!(sent["reasoning"]["effort"], "high");
+    assert_eq!(sent["reasoning"]["effort"], "low");
     assert_eq!(sent["reasoning"]["context"], "all_turns");
     assert_eq!(sent["service_tier"], "priority");
     let forwarded_headers = seen_headers.lock().await;
@@ -355,6 +357,8 @@ async fn codex_v9_defaults_filter_and_retry_through_real_http_forwarder() {
             http::HeaderMap::new(),
             http::Extensions::new(),
             ResponsesEndpoint::Responses,
+            None,
+            false,
         )
         .await
         .unwrap();

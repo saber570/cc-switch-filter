@@ -7,11 +7,25 @@ import { Badge } from "@/components/ui/badge";
 import { settingsApi } from "@/lib/api";
 import { APP_NAME, APP_AUTHOR, PROJECT_URL } from "@/lib/brand";
 import switchplusLogo from "@/assets/icons/switchplus.svg";
+import { AnnualReportEntryButton } from "@/components/usage/annual-report/AnnualReportEntryButton";
+import { AnnualReportModal } from "@/components/usage/annual-report/AnnualReportModal";
 import { startOnboardingTour } from "@/lib/onboardingTour";
 
-export function AboutSection({ isPortable }: { isPortable: boolean }) {
+interface AboutSectionProps {
+  isPortable: boolean;
+  usageEnabled?: boolean;
+}
+
+export function AboutSection({
+  isPortable,
+  usageEnabled = true,
+}: AboutSectionProps) {
   const { t } = useTranslation();
   const [version, setVersion] = useState<string>();
+  const [annualReportOpen, setAnnualReportOpen] = useState(false);
+  useEffect(() => {
+    if (!usageEnabled) setAnnualReportOpen(false);
+  }, [usageEnabled]);
   useEffect(() => {
     let active = true;
     getVersion().then(
@@ -92,7 +106,16 @@ export function AboutSection({ isPortable }: { isPortable: boolean }) {
           <GraduationCap className="h-3.5 w-3.5" />
           {t("tutorial.open")}
         </Button>
+        {usageEnabled && (
+          <AnnualReportEntryButton onClick={() => setAnnualReportOpen(true)} />
+        )}
       </div>
+      {usageEnabled && annualReportOpen && (
+        <AnnualReportModal
+          open={annualReportOpen}
+          onOpenChange={setAnnualReportOpen}
+        />
+      )}
     </div>
   );
 }

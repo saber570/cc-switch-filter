@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { HelpTip } from "@/components/ui/help-tip";
 import { HoverTip } from "@/components/ui/hover-tip";
-import { ImeSafeInput } from "@/components/ui/ime-safe-input";
 import { Notice } from "@/components/ui/notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { useModelMetadataFill } from "@/hooks/useModelMetadataFill";
+import { useTypedModelId } from "@/hooks/useTypedModelId";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -57,22 +57,40 @@ import {
   normalizeRequestHeaders,
 } from "./helpers/requestHeaders";
 import { BasicFormFields, REQUIRED_LABEL } from "./BasicFormFields";
+import { useFormIssues, useSoftSaveConfirm } from "./hooks";
+import {
+  NAME_FIELD,
+  type FormIssue,
+  modelIssues,
+  nameIssues,
+  providerKeyIssues,
+  urlIssues,
+} from "./helpers/formIssues";
 import {
   ApiKeySection,
   EndpointField,
+  GptContextWindowHint,
   ModelDropdown,
   ModelInputWithFetch,
   NativeConfigEditor,
   OfficialAccountAddForm,
   OfficialAccountManagedInfo,
+  TokenLimitInput,
   useOfficialAccountAddStep,
+  FieldError,
+  NoModels,
+  ProviderKeyField,
+  fieldErrorProps,
 } from "./shared";
+import { positiveInteger } from "@/lib/modelMetadata";
 import {
   FetchedModelPicker,
   type FetchedModelSelection,
 } from "./FetchedModelPicker";
 import { RequestHeadersEditor } from "./RequestHeadersEditor";
 import { ProviderPresetSelector } from "./ProviderPresetSelector";
+import { ProviderProxyField } from "./ProviderProxyField";
+import { withProviderProxy } from "@/lib/proxyUrl";
 import type { ProviderFormProps } from "./ProviderForm";
 
 const PRESETS = [
@@ -98,9 +116,9 @@ const NUMBER_FIELDS = [
 ] as const;
 type NumberField = (typeof NUMBER_FIELDS)[number];
 const NUMBER_FIELD_LABELS: Record<NumberField, string> = {
-  maxContextWindowTokens: "copilot.form.maxContextWindowTokens",
+  maxContextWindowTokens: "providerForm.tokenLimits.contextWindow",
   maxPromptTokens: "copilot.form.maxPromptTokens",
-  maxOutputTokens: "copilot.form.maxOutputTokens",
+  maxOutputTokens: "providerForm.tokenLimits.maxOutputTokens",
 };
 /** Copilot 接受的 token 上限：0 到 u32 上限的整数（和后端校验一致）。 */
 const MAX_TOKEN_LIMIT = 4294967295;
@@ -290,7 +308,6 @@ export function CopilotProviderForm({
   submitLabel,
   showButtons = true,
   onSubmittingChange,
-  onSubmitReadyChange,
   onAccountLoginChange,
   onManageAuthAccounts,
 }: ProviderFormProps) {
@@ -347,6 +364,7 @@ export function CopilotProviderForm({
   );
   const [fetchedModels, setFetchedModels] = useState<FetchedModel[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
+  const [proxyUrl, setProxyUrl] = useState(initialData?.meta?.proxyUrl ?? "");
   const [busy, setBusy] = useState(false);
   const { data: existing } = useProvidersQuery("copilot");
   const preset =
@@ -406,32 +424,58 @@ export function CopilotProviderForm({
   const duplicate =
     !isEdit &&
     Object.prototype.hasOwnProperty.call(existing?.providers ?? {}, cardId);
-  const idValid = isEdit || isValidCopilotProviderId(cardId);
   const modelIds = models.map((model) => model.id.trim());
-  const duplicateModelIds = new Set(
-    modelIds.filter((id, index) => id && modelIds.indexOf(id) !== index),
-  );
-  const modelsValid =
-    models.length > 0 &&
-    modelIds.every(Boolean) &&
-    duplicateModelIds.size === 0 &&
-    models.every((model) =>
-      NUMBER_FIELDS.every((key) => validNumber(model[key])),
-    );
-  const ready = isOfficialAccountAdd
-    ? false
-    : Boolean(
-        name.trim() &&
-          (isOfficial ||
-            (!textError &&
-              idValid &&
-              !duplicate &&
-              /^https?:\/\//.test(baseUrl.trim()) &&
-              modelsValid)),
-      );
-  useEffect(() => {
-    onSubmitReadyChange?.(ready);
-  }, [ready, onSubmitReadyChange]);
+  const tokenLimitError = t("copilot.form.tokenLimitTooLarge", {
+    max: MAX_TOKEN_LIMIT,
+  });
+  const rowKeyAt = (index: number) => rowKeys[index] ?? `row-fallback-${index}`;
+  const modelField = (index: number) => `copilot-model-${rowKeyAt(index)}`;
+  const issues: FormIssue[] = isOfficial
+    ? nameIssues(t, name)
+    : textError
+      ? [{ field: "copilot-settings-config", message: "" }]
+      : [
+          ...(isEdit
+            ? []
+            : providerKeyIssues(t, "copilot-provider-id", {
+                value: cardId,
+                valid: isValidCopilotProviderId(cardId),
+                duplicate,
+              })),
+          ...nameIssues(t, name),
+          ...urlIssues(t, "copilot-base-url", baseUrl),
+          ...modelIssues(
+            t,
+            "copilot-add-model",
+            models.map((model, index) => ({
+              field: modelField(index),
+              id: model.id,
+            })),
+          ),
+          ...models.flatMap((model, index) =>
+            NUMBER_FIELDS.filter((key) => !validNumber(model[key])).map(
+              (key) => ({
+                field: `copilot-${key}-${rowKeyAt(index)}`,
+                message: tokenLimitError,
+                reveal: () =>
+                  setExpanded((current) =>
+                    new Set(current).add(rowKeyAt(index)),
+                  ),
+              }),
+            ),
+          ),
+        ];
+  const { errorFor, blockSave } = useFormIssues(issues, presetId);
+  // Copilot 允许不带 Key 的供应商（本地服务），但标了星的第三方多半是忘了填：问一句再存
+  const apiKeyRequired =
+    category !== "local" &&
+    category !== "cloud_provider" &&
+    !provider.bearerToken;
+  const softIssues =
+    !isOfficial && apiKeyRequired && !apiKey.trim()
+      ? [t("providerForm.validation.apiKeyRequired")]
+      : [];
+  const { confirmSave, dialog: softConfirmDialog } = useSoftSaveConfirm();
 
   const headersKey = JSON.stringify(provider.headers ?? {});
   const fetchGeneration = useRef(0);
@@ -470,6 +514,7 @@ export function CopilotProviderForm({
         apiFormat:
           providerType === "anthropic" ? "anthropic-messages" : undefined,
         requestHeaders,
+        proxyUrl: proxyUrl.trim() || undefined,
       },
     )
       .then((result) => {
@@ -488,9 +533,10 @@ export function CopilotProviderForm({
       .finally(() => {
         if (generation === fetchGeneration.current) setIsFetchingModels(false);
       });
-  }, [baseUrl, credential, headersKey, providerType, t]);
+  }, [baseUrl, credential, headersKey, providerType, proxyUrl, t]);
 
-  // 选中的模型按 Pi 预设和 models.dev 补上下文 / 输出上限（只补没填的）
+  const typedModelId = useTypedModelId();
+  // 选中或手打的模型按 Pi 预设和 models.dev 补上下文 / 输出上限（只补没填的）
   const fillModelMetadata = useModelMetadataFill({
     baseUrl,
     presets: piPresetModelSources,
@@ -550,16 +596,6 @@ export function CopilotProviderForm({
     <ProviderPresetSelector
       selectedPresetId={presetId}
       presetEntries={PRESETS}
-      presetCategoryLabels={{
-        official: t("providerForm.categoryOfficial"),
-        custom: t("providerPreset.custom"),
-        cn_official: t("providerForm.categoryCnOfficial"),
-        third_party: t("providerPreset.group.thirdparty"),
-        aggregator: t("providerPreset.group.thirdparty"),
-        cloud_provider: t("providerPreset.group.cloud"),
-        local: t("providerPreset.group.local"),
-      }}
-      category={category}
       onPresetChange={(id) => {
         setPresetId(id);
         const next =
@@ -571,6 +607,7 @@ export function CopilotProviderForm({
         setCategory(next?.category ?? "custom");
         setOfficialModel("");
         setReasoningEffort("");
+        setProxyUrl("");
         const nextConnection: Connection =
           next && "provider" in next.settingsConfig
             ? structuredClone({
@@ -600,13 +637,14 @@ export function CopilotProviderForm({
   );
 
   const submit = form.handleSubmit(async (identity) => {
-    if (!ready || busy) return;
+    if (busy || blockSave() || !(await confirmSave(softIssues))) return;
     setBusy(true);
     onSubmittingChange?.(true);
     try {
       const meta: ProviderMeta = { ...(initialData?.meta ?? {}) };
       delete meta.githubAccountId;
       delete meta.authBinding;
+      delete meta.proxyUrl;
       if (isOfficial && accountId) {
         meta.authBinding = {
           source: "managed_account",
@@ -614,6 +652,7 @@ export function CopilotProviderForm({
           accountId,
         };
       }
+      const nextMeta = isOfficial ? meta : withProviderProxy(meta, proxyUrl);
       const model = officialModel.trim();
       const settingsConfig = isOfficial
         ? // 官方卡只用 GitHub 登录：不留任何自带模型字段
@@ -625,7 +664,7 @@ export function CopilotProviderForm({
       await onSubmit({
         ...identity,
         name: identity.name.trim(),
-        meta,
+        meta: nextMeta,
         providerKey: isOfficial ? undefined : isEdit ? providerId : cardId,
         presetId: presetId === "custom" ? undefined : presetId,
         presetCategory: category,
@@ -678,32 +717,24 @@ export function CopilotProviderForm({
   );
 
   const providerIdField = (
-    <div className="space-y-2">
-      <Label htmlFor="copilot-provider-id" className={REQUIRED_LABEL}>
-        {t("opencode.providerKey")}
-      </Label>
-      <ImeSafeInput
-        id="copilot-provider-id"
-        value={isEdit ? (providerId ?? "") : cardId}
-        disabled={isEdit}
-        normalize={normalizeCopilotProviderId}
-        onValueChange={(next) => {
-          setCardId(next);
-          setText(toNativeText(connectionRef.current, next || "custom"));
-          setTextError(null);
-        }}
-        placeholder="my-provider"
-      />
-      <p
-        className={duplicate ? "text-xs text-destructive" : "text-xs text-fg-2"}
-      >
-        {duplicate
-          ? t("opencode.providerKeyDuplicate")
-          : isEdit
-            ? t("opencode.providerKeyLockedHint")
-            : t("copilot.form.providerIdHint", { id: cardId || "my-provider" })}
-      </p>
-    </div>
+    <ProviderKeyField
+      id="copilot-provider-id"
+      value={isEdit ? (providerId ?? "") : cardId}
+      locked={isEdit}
+      normalize={normalizeCopilotProviderId}
+      onChange={(next) => {
+        setCardId(next);
+        setText(toNativeText(connectionRef.current, next || "custom"));
+        setTextError(null);
+      }}
+      placeholder="my-provider"
+      hint={
+        isEdit
+          ? t("opencode.providerKeyLockedHint")
+          : t("copilot.form.providerIdHint")
+      }
+      error={errorFor("copilot-provider-id")}
+    />
   );
 
   const modelList = (
@@ -727,6 +758,7 @@ export function CopilotProviderForm({
             metadataSource={{ baseUrl, presets: piPresetModelSources }}
           />
           <Button
+            id="copilot-add-model"
             type="button"
             variant="outline"
             size="sm"
@@ -747,7 +779,10 @@ export function CopilotProviderForm({
         </div>
       </div>
       {models.length === 0 ? (
-        <p className="py-2 text-sm text-fg-2">{t("opencode.noModels")}</p>
+        <NoModels
+          addButton="copilot-add-model"
+          error={errorFor("copilot-add-model")}
+        />
       ) : (
         <div className="space-y-2">
           <div className="mb-1 flex items-center gap-2 px-1 text-xs text-fg-2">
@@ -759,7 +794,7 @@ export function CopilotProviderForm({
             <span className="w-9" />
           </div>
           {models.map((model, index) => {
-            const key = rowKeys[index] ?? `row-fallback-${index}`;
+            const key = rowKeyAt(index);
             const isOpen = expanded.has(key);
             return (
               <div key={key} className="space-y-2">
@@ -782,14 +817,19 @@ export function CopilotProviderForm({
                   </Button>
                   <div className="flex min-w-0 flex-1 gap-1">
                     <Input
-                      id={`copilot-model-${key}`}
+                      id={modelField(index)}
                       value={model.id}
                       onChange={(e) =>
                         updateModel(index, { id: e.target.value })
                       }
+                      {...typedModelId((id) => fillModelMetadataFor(id))}
                       placeholder="model-id"
                       aria-label={t("opencode.modelId")}
-                      aria-invalid={duplicateModelIds.has(model.id.trim())}
+                      aria-required
+                      {...fieldErrorProps(
+                        modelField(index),
+                        errorFor(modelField(index)),
+                      )}
                       className="min-w-0 flex-1"
                     />
                     {fetchedModels.length > 0 && (
@@ -835,6 +875,11 @@ export function CopilotProviderForm({
                     </Button>
                   </HoverTip>
                 </div>
+                <FieldError
+                  field={modelField(index)}
+                  message={errorFor(modelField(index))}
+                  className="ml-11"
+                />
                 {isOpen && (
                   <div className="ml-9 grid gap-3 border-l-2 border-muted pl-4 sm:grid-cols-2">
                     <div className="space-y-2 sm:col-span-2">
@@ -866,24 +911,29 @@ export function CopilotProviderForm({
                         <Label htmlFor={`copilot-${field}-${key}`}>
                           {t(NUMBER_FIELD_LABELS[field])}
                         </Label>
-                        <Input
+                        <TokenLimitInput
+                          kind={
+                            field === "maxOutputTokens" ? "output" : "context"
+                          }
                           id={`copilot-${field}-${key}`}
-                          type="number"
-                          min={0}
-                          max={MAX_TOKEN_LIMIT}
-                          step={1}
-                          inputMode="numeric"
-                          value={model[field] ?? ""}
-                          aria-invalid={!validNumber(model[field])}
-                          onChange={(e) =>
+                          value={model[field]}
+                          onChange={(value) =>
                             updateModel(index, {
-                              [field]:
-                                e.target.value === ""
-                                  ? undefined
-                                  : Number(e.target.value),
+                              [field]: positiveInteger(value),
                             })
                           }
+                          error={
+                            validNumber(model[field])
+                              ? undefined
+                              : tokenLimitError
+                          }
                         />
+                        {field === "maxContextWindowTokens" && (
+                          <GptContextWindowHint
+                            modelId={model.id}
+                            contextWindow={model.maxContextWindowTokens}
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -891,13 +941,6 @@ export function CopilotProviderForm({
               </div>
             );
           })}
-          {duplicateModelIds.size > 0 && (
-            <p role="alert" className="text-xs text-destructive">
-              {t("copilot.form.duplicateModelId", {
-                model: [...duplicateModelIds].join(", "),
-              })}
-            </p>
-          )}
         </div>
       )}
     </div>
@@ -926,9 +969,7 @@ export function CopilotProviderForm({
               : t("copilot.form.byokTitle")
           }
         >
-          {isOfficial
-            ? t("copilot.form.officialHint")
-            : t("copilot.form.byokHint")}
+          {isOfficial ? t("copilot.form.officialHint") : null}
         </Notice>
         <fieldset
           disabled={busy || (!isOfficial && Boolean(textError))}
@@ -936,6 +977,7 @@ export function CopilotProviderForm({
         >
           <BasicFormFields
             form={form}
+            nameError={errorFor(NAME_FIELD)}
             beforeNameSlot={isOfficial ? undefined : providerIdField}
           />
           {isOfficial ? (
@@ -1034,7 +1076,7 @@ export function CopilotProviderForm({
                 websiteUrl={preset?.apiKeyUrl ?? ""}
                 isPartner={preset?.isPartner}
                 partnerPromotionKey={preset?.partnerPromotionKey}
-                required={category !== "local" && !provider.bearerToken}
+                required={apiKeyRequired}
               />
               <EndpointField
                 id="copilot-base-url"
@@ -1043,6 +1085,7 @@ export function CopilotProviderForm({
                 onChange={(value) => updateProvider({ baseUrl: value })}
                 placeholder="https://api.example.com/v1"
                 help={t("copilot.form.baseUrlHint")}
+                error={errorFor("copilot-base-url")}
                 showManageButton={false}
               />
               <RequestHeadersEditor
@@ -1059,6 +1102,12 @@ export function CopilotProviderForm({
                     provider: nextProvider,
                   });
                 }}
+              />
+              <ProviderProxyField
+                id="copilot-provider-proxy-url"
+                value={proxyUrl}
+                onChange={setProxyUrl}
+                directOnly
               />
               {modelList}
               {reasoningEffortField}
@@ -1108,12 +1157,13 @@ export function CopilotProviderForm({
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={busy || !ready}>
+            <Button type="submit" disabled={busy}>
               {submitLabel}
             </Button>
           </div>
         )}
       </form>
+      {softConfirmDialog}
     </Form>
   );
 }
