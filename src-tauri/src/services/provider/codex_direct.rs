@@ -39,7 +39,8 @@ use crate::live::project::codex::{
     actor_authorization, is_cc_switch_route_id, is_effort_field, live_catalog_is_ours,
     model_field_paths, official_mirror_table, proxy_route_table, requires_openai_auth,
     row_catalog_pointer, without_row_catalog, CodexConfigPatch, CodexProjection, KnownTable, Route,
-    RouteAuth, RouteWrite, RowInput, ACTOR_AUTHORIZATION_HEADER, ROUTE_ID, WEB_SEARCH_DISABLED,
+    RouteAuth, RouteWrite, RowInput, ACTOR_AUTHORIZATION_HEADER, LEGACY_REROUTE_ID, ROUTE_ID,
+    WEB_SEARCH_DISABLED,
 };
 use crate::mode::contract::CONTRACT_VERSION;
 use crate::mode::operation::{AppWrite, FileChange, OperationReport};
@@ -334,7 +335,7 @@ fn file_after(auth_plan: &AuthPlan, live: Option<&Value>) -> Option<Value> {
 }
 
 /// 操作之后 Codex 实际会用的登录，按 `cli_auth_credentials_store`：file 看操作之后的
-/// `auth.json`；keyring 看系统钥匙串（CC Switch 不改它）；auto 钥匙串里有就用它，确定
+/// `auth.json`；keyring 看系统钥匙串（SwitchPlus 不改它）；auto 钥匙串里有就用它，确定
 /// 没有才同 file（读不出钥匙串时 Codex 可能用着另一个登录，`auth.json` 不能顶替）；
 /// ephemeral 和认不出的没有。`keychain` 只在要看钥匙串时调用。
 fn login_after(
@@ -390,8 +391,8 @@ fn live_is_managed(prepared: &Prepared, live: Option<&Value>) -> bool {
     })
 }
 
-/// 这次操作切到第三方时是否保留 `auth.json` 里的登录。退出 CC Switch 时的分离只是临时
-/// 指回直连，下次启动还要接上代理：照保留登录开关删掉登录，CC Switch 关着时 Codex 桌面版
+/// 这次操作切到第三方时是否保留 `auth.json` 里的登录。退出 SwitchPlus 时的分离只是临时
+/// 指回直连，下次启动还要接上代理：照保留登录开关删掉登录，SwitchPlus 关着时 Codex 桌面版
 /// 没有 ChatGPT 登录就续不了会话，接上后也回不来（#8431）。
 fn preserve_login(op_name: &str) -> bool {
     op_name == op::DETACH || crate::settings::preserve_codex_official_auth_on_switch()
@@ -582,7 +583,8 @@ fn row_facts(db: &Database) -> Result<RowFacts, AppError> {
             .map(|url| url.trim().to_string())
             .filter(|url| !url.is_empty())
         {
-            for id in [ROUTE_ID, "switchplus-legacy"] {
+            // Only retire legacy normalizations with a matching provider URL.
+            for id in [LEGACY_REROUTE_ID, "cc-switch"] {
                 facts.retired.push(KnownTable {
                     id: id.to_string(),
                     base_url: base_url.clone(),
@@ -1530,7 +1532,7 @@ pub(crate) fn write_direct(
 
 /// 直连的当前供应商：按现在的官方列表重算模型目录，和盘上的不同就只换目录文件，返回换了
 /// 没有。不走 [`write_direct`]：顶层 `model` 会被换回行里的，冲掉用户在 Codex 里选的模型。
-/// 客户端没指向 CC Switch 的目录，或者还没读到过 Codex 的列表（照写会退回通用模板）时不动。
+/// 客户端没指向 SwitchPlus 的目录，或者还没读到过 Codex 的列表（照写会退回通用模板）时不动。
 /// 调用方持有切换锁。
 pub(crate) fn refresh_catalog(db: &Database, provider: &Provider) -> Result<bool, AppError> {
     if !codex_bundled_models_loaded() || !live_catalog_is_ours(&read_config_text()) {

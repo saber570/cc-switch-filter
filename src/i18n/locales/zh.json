@@ -4187,10 +4187,6 @@
     "error": "{{providerName}} 检查出错: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "检查 SwitchPlus 更新失败",
-      "description": "SwitchPlus 启动时会访问 dl.ccswitch.io（备用 github.com）查询有没有新版本，这次没有成功：{{detail}}。不影响其他功能；如果是网络或防火墙拦截了，可以忽略。"
-    },
     "modelsDevSyncFailed": {
       "title": "同步模型定价失败",
       "description": "SwitchPlus 会定期从 {{source}} 拉取模型价格，用来计算用量费用，这次没有成功：{{detail}}。不影响其他功能。"
@@ -5252,11 +5248,11 @@
       "selectAll": "全选",
       "selectNone": "全不选",
       "foundIn": "发现于：{{places}}",
-      "foundSwitchPlus": "SwitchPlus 目录",
       "appsTitle": "导入后在这些应用里启用",
       "appsHelpTitle": "默认勾选哪些应用",
       "appsHelp": "默认勾选「发现于」里的应用，只在发现它的应用里启用；另外勾选的应用，所有导入的 Skill 都会启用。Pi 按目录判断，不在这里选。",
-      "submit": "导入 {{count}} 个"
+      "submit": "导入 {{count}} 个",
+      "foundSwitchPlus": "SwitchPlus 目录"
     },
     "restore": {
       "lead": "恢复后会在 {{apps}} 启用。"

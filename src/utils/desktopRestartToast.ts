@@ -10,7 +10,7 @@ import { showScopedSuccess, toast } from "@/lib/toast";
 import { extractErrorMessage } from "@/utils/errorUtils";
 
 export const SKIP_DESKTOP_RESTART_CONFIRM_KEY =
-  "cc-switch:skip-desktop-restart-confirm";
+  "switchplus:skip-desktop-restart-confirm";
 
 const RESTART_TOAST_MIN_DURATION_MS = 8000;
 

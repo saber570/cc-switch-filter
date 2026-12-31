@@ -301,8 +301,7 @@ const handWrittenPresets: ZCodeProviderPreset[] = [
     // Limits are explicit: without them ZCode asks for 128000 output tokens.
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     settingsConfig: {
       name: "ModelGo",
       kind: "openai-compatible",
@@ -344,7 +343,7 @@ const handWrittenPresets: ZCodeProviderPreset[] = [
     // group serves both models (deeprouter.top/api/pricing, 2026-12-25).
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     settingsConfig: {
       name: "DeepRouter",
       kind: "openai-compatible",
@@ -382,7 +381,7 @@ const handWrittenPresets: ZCodeProviderPreset[] = [
     // (checked with an invalid key, 2026-12-25).
     name: "OpenModel",
     websiteUrl: "https://www.openmodel.ai",
-    apiKeyUrl: "https://www.openmodel.ai?ref=cc-switch",
+    apiKeyUrl: "https://www.openmodel.ai",
     settingsConfig: {
       name: "OpenModel",
       kind: "openai",

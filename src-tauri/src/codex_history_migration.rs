@@ -1279,6 +1279,11 @@ fn rewrite_codex_session_file_lines(
                 Some(patches)
             });
             rewritten.push_str(&next_line);
+            // Formatting may shrink a metadata record even when the id grows.
+            // Keep padding on that record, never on a following message.
+            if !codex_rollout_file::is_compressed(path) && next_line.len() < line.len() {
+                rewritten.push_str(&" ".repeat(line.len() - next_line.len()));
+            }
             changed = true;
         } else {
             rewritten.push_str(line);
@@ -1294,6 +1299,7 @@ fn rewrite_codex_session_file_lines(
     // Codex 打开着的会话一直握着 rollout 的追加句柄，两轮之间闲着时长度和 mtime 都不变。
     // 整份替换会让它继续写进已脱链的旧文件，之后的对话全部丢失（#10941），所以优先原地改：
     // 文件还是同一个，正在追加也不受影响。
+    crate::identity::ensure_write_allowed(path)?;
     backup_codex_jsonl_file(path, codex_dir, backup_root)?;
     if let Some(patches) = patches {
         if codex_rollout_file::patch_in_place(path, &patches)? {
@@ -1302,6 +1308,11 @@ fn rewrite_codex_session_file_lines(
     }
 
     ensure_codex_session_file_unchanged(path, modified_before, len_before)?;
+    if !codex_rollout_file::is_compressed(path)
+        && codex_rollout_file::rewrite_in_place(path, content.as_bytes(), rewritten.as_bytes())?
+    {
+        return Ok(true);
+    }
     codex_rollout_file::write_rollout(path, rewritten.as_bytes())?;
     Ok(true)
 }
@@ -1327,24 +1338,23 @@ fn session_meta_provider_patch(
         if !value.starts_with(&current) {
             return None;
         }
-        // Reuse JSON padding left by an earlier rewrite so the longer personal
-        // route id can fit without replacing a file held by an append writer.
-        let whitespace = value[current.len()..]
-            .bytes()
-            .take_while(|b| matches!(b, b' ' | b'\t'))
-            .count();
-        let width = current.len() + whitespace;
-        let padding = width.checked_sub(next.len())?;
-        let replacement = format!("{next}{}", " ".repeat(padding));
         let offset = line.len() - value.len();
+        // Reuse the spaces left by a previous restore, so toggling unified
+        // history does not grow the file on every cycle.
+        let extra = next.len().saturating_sub(current.len());
+        let span = value.get(..current.len() + extra)?;
+        if !span[current.len()..].bytes().all(|b| b == b' ') {
+            return None;
+        }
+        let replacement = format!("{next}{}", " ".repeat(span.len() - next.len()));
         let mut patched = line.to_string();
-        patched.replace_range(offset..offset + width, &replacement);
+        patched.replace_range(offset..offset + span.len(), &replacement);
         // 同名键可能出现在别处：只认改完与目标内容一致的那一处
         (serde_json::from_str::<Value>(&patched).ok()? == next_value).then(|| {
             codex_rollout_file::InPlacePatch {
                 offset,
-                current: value[..width].to_string(),
-                replacement: replacement.clone(),
+                current: span.to_owned(),
+                replacement,
             }
         })
     })
@@ -3437,10 +3447,10 @@ model_provider = "aihubmix"
         let session_dir = codex_dir.join("sessions/2026/12/23");
         fs::create_dir_all(&session_dir).expect("create session dir");
         let path = session_dir.join("rollout-open.jsonl");
-        // 预留 JSON 空格，模拟先前还原留下的槽位；正文里的同名键保持原样。
+        // 正文里的同名键不能被当成会话归属改掉
         let original = concat!(
             "{\"type\":\"session_meta\",\"payload\":{\"git\":{\"model_provider\":\"openai\"},",
-            "\"id\":\"s1\",\"model_provider\":\"openai\"    }}\n",
+            "\"id\":\"s1\",\"model_provider\":\"openai\"}}\n",
             "{\"type\":\"event_msg\",\"payload\":{\"text\":\"turn 1\"}}\n"
         );
         fs::write(&path, original).expect("write session");
@@ -3470,7 +3480,7 @@ model_provider = "aihubmix"
         );
         writer.write_all(b"turn 2\n").expect("append");
         let expected = original.replace(
-            "\"id\":\"s1\",\"model_provider\":\"openai\"    ",
+            "\"id\":\"s1\",\"model_provider\":\"openai\"",
             "\"id\":\"s1\",\"model_provider\":\"switchplus\"",
         );
         assert_eq!(
@@ -3489,16 +3499,31 @@ model_provider = "aihubmix"
         writer.write_all(b"turn 3\n").expect("append");
         assert_eq!(
             fs::read_to_string(&path).expect("read restored"),
-            format!("{original}turn 2\nturn 3\n")
+            format!(
+                "{}turn 2\nturn 3\n",
+                expected.replace("\"switchplus\"", "\"openai\"    ")
+            )
+        );
+
+        migrate_codex_jsonl_files(
+            &codex_dir,
+            &source_ids(&["openai"]),
+            &ledger.join("20261223_010102"),
+        )
+        .expect("migrate again");
+        writer.write_all(b"turn 4\n").expect("append");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            format!("{expected}turn 2\nturn 3\nturn 4\n")
         );
     }
 
     #[test]
-    fn rewrites_shorter_provider_ids_in_place_and_longer_ones_by_replacing() {
+    fn rewrites_shorter_and_longer_provider_ids_in_place() {
         let dir = tempdir().expect("tempdir");
         for (name, source, target, same_len) in [
             ("shorter", "cc-switch-official", "openai", true),
-            ("longer", "kimi", "custom", false),
+            ("longer", "kimi", "switchplus", false),
         ] {
             let path = dir.path().join(format!("{name}.jsonl"));
             let original = format!(

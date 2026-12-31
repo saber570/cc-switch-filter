@@ -390,7 +390,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     // 地址见 docs.laysoai.com/en/tools/claude-code-provider；Opus / Sonnet 5.6 由
     // Jason 确认已上线，公开价格表还没列（layso.ai/api/pricing，2026-12-26），未用真 Key 验证
     settingsConfig: {
@@ -411,8 +411,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     // 官方 CC Switch 接入文档（modelgo.ai/docs/agents/cc-switch）：base 用根地址，
     // 不带 /v1。目录里 Claude ID 用点号（claude-sonnet-5.5，非 5-5），没有 Haiku
     // （modelgo.ai/models，2026-12-16），故四档全部写明、Haiku 指向 Sonnet
@@ -1184,7 +1183,7 @@ export const providerPresets: ProviderPreset[] = [
     websiteUrl: "https://alltokens.si",
     // 站点关闭了个人注册（/api/status 的 register_enabled=false），只能企业注册
     apiKeyUrl: "https://alltokens.si/enterprise-register",
-    // 官方 CC Switch 接入文档（alltokens.si/docs/switchplus/configure）：Anthropic
+    // 官方 CC Switch 接入文档（alltokens.si/docs/cc-switch/configure）：Anthropic
     // base 用站点根。目录里 Claude ID 用点号（claude-sonnet-5.5，非 5-5），没有
     // Haiku（alltokens.si/api/pricing，2026-10-19），故四档全部写明、Haiku 指向 Sonnet
     settingsConfig: {
@@ -1222,7 +1221,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     // new-api 网关，Key 绑定分组；地址见官网接入示例，Claude 各分组用官方模型名，透传
     // （deeprouter.top/api/pricing，2026-12-25），未用真 Key 验证
     settingsConfig: {

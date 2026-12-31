@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const RELAUNCH_STAMP_NAME: &str = "cc-switch-rg-relaunch.stamp";
+const RELAUNCH_STAMP_NAME: &str = "switchplus-rg-relaunch.stamp";
 const RELAUNCH_GUARD_WINDOW: Duration = Duration::from_secs(15);
 
 /// Escapes `msiexec`'s inherited RedirectionGuard (`ProcessRedirectionTrustPolicy`)

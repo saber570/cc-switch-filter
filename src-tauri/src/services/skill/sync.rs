@@ -689,7 +689,7 @@ impl SkillService {
                             Self::remove_path(&path)?;
                         } else {
                             log::debug!(
-                                "{app:?} 里的同名 Skill {dir_name} 不是 CC Switch 放的，保留"
+                                "{app:?} 里的同名 Skill {dir_name} 不是 SwitchPlus 放的，保留"
                             );
                         }
                     }

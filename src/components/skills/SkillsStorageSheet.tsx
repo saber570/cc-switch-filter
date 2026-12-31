@@ -68,8 +68,9 @@ export function SkillsStorageSheet({
   const { data: ccSwitchDirRaw } = useSwitchPlusSkillsDir(open);
   const { resync, isPending: resyncPending } = useSkillsResync();
 
+  const rawLocation = settings?.skillStorageLocation ?? "switch_plus";
   const location: SkillStorageLocation =
-    settings?.skillStorageLocation ?? "switch_plus";
+    rawLocation === "cc_switch" ? "switch_plus" : rawLocation;
   const syncMethod: SkillSyncMethod = settings?.skillSyncMethod ?? "auto";
   const installedCount = installedSkills?.length ?? 0;
   const ccSwitchDir = ccSwitchDirRaw
@@ -90,7 +91,9 @@ export function SkillsStorageSheet({
   // 对话框里的禁用原因写成看得见的一行（HELP_BRIEF：菜单 / 对话框例外），不挂悬停气泡
   const locationUnchanged = pendingLocation === location;
 
-  const doMigrate = async (target: SkillStorageLocation) => {
+  const doMigrate = async (
+    target: Exclude<SkillStorageLocation, "cc_switch">,
+  ) => {
     setIsMigrating(true);
     setConfirmMove(false);
     const path = target === "unified" ? UNIFIED_DIR : ccSwitchDir;
@@ -137,7 +140,9 @@ export function SkillsStorageSheet({
     if (installedCount > 0) {
       setConfirmMove(true);
     } else {
-      void doMigrate(pendingLocation);
+      void doMigrate(
+        pendingLocation === "cc_switch" ? "switch_plus" : pendingLocation,
+      );
     }
   };
 
@@ -326,7 +331,11 @@ export function SkillsStorageSheet({
         body={t("skills.storageSheet.moveConfirmBody")}
         confirmLabel={t("skills.storageSheet.moveConfirmButton")}
         pending={isMigrating}
-        onConfirm={() => void doMigrate(pendingLocation)}
+        onConfirm={() =>
+          void doMigrate(
+            pendingLocation === "cc_switch" ? "switch_plus" : pendingLocation,
+          )
+        }
         onCancel={() => setConfirmMove(false)}
       />
     </>

@@ -781,7 +781,7 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
         let mut completed = false;
         let mut last_error = None;
 
-        for _ in 0..3 {
+        for attempt in 0..6 {
             // SAFETY: both path buffers are NUL-terminated UTF-16 and remain alive for the
             // duration of the call. Backup, exclusion, and reserved pointers are intentionally null.
             let replaced_ok = if skip_replace {
@@ -809,6 +809,12 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
             let replace_not_supported =
                 skip_replace || replace_error.raw_os_error() == Some(ERROR_NOT_SUPPORTED as i32);
             if replace_error.kind() != std::io::ErrorKind::NotFound && !replace_not_supported {
+                // A scanner may briefly hold the destination. Preserve ReplaceFileW's
+                // ACL handling; only use rename for the original fallback cases.
+                if matches!(replace_error.raw_os_error(), Some(32 | 1175)) && attempt < 5 {
+                    std::thread::sleep(std::time::Duration::from_millis(10u64 << attempt));
+                    continue;
+                }
                 last_error = Some(replace_error);
                 break;
             }
@@ -822,7 +828,7 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
                     if matches!(
                         source.kind(),
                         std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::PermissionDenied
-                    ) =>
+                    ) || matches!(source.raw_os_error(), Some(32 | 1175)) =>
                 {
                     last_error = Some(source);
                 }
@@ -830,6 +836,10 @@ pub(crate) fn commit_staged(tmp: &Path, path: &Path) -> Result<(), AppError> {
                     last_error = Some(source);
                     break;
                 }
+            }
+
+            if attempt < 5 {
+                std::thread::sleep(std::time::Duration::from_millis(10u64 << attempt));
             }
         }
 

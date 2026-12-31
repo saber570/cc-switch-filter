@@ -43,10 +43,10 @@ static DIRECT_CLIENT: OnceLock<Client> = OnceLock::new();
 /// 不走代理且不跟随重定向的本机直连客户端
 static DIRECT_NO_REDIRECT_CLIENT: OnceLock<Client> = OnceLock::new();
 
-/// CC Switch 代理服务器当前监听的端口
+/// SwitchPlus 代理服务器当前监听的端口
 static SWITCHPLUS_PROXY_PORT: OnceLock<RwLock<u16>> = OnceLock::new();
 
-/// 当前活跃的 CC Switch 代理监听地址与端口（用于防止内部请求回打自身代理）
+/// 当前活跃的 SwitchPlus 代理监听地址与端口（用于防止内部请求回打自身代理）
 static ACTIVE_PROXY_LISTENERS: OnceLock<RwLock<Vec<(String, u16)>>> = OnceLock::new();
 
 /// 活跃代理监听器的 RAII 注册句柄，释放时自动反注册
@@ -70,7 +70,7 @@ impl Drop for ActiveProxyListenerGuard {
     }
 }
 
-/// 注册当前正在监听的 CC Switch 代理地址与端口
+/// 注册当前正在监听的 SwitchPlus 代理地址与端口
 pub(crate) fn register_active_proxy_listener(
     address: impl Into<String>,
     port: u16,
@@ -83,7 +83,7 @@ pub(crate) fn register_active_proxy_listener(
     ActiveProxyListenerGuard { address, port }
 }
 
-/// 获取当前活跃的 CC Switch 代理监听地址列表
+/// 获取当前活跃的 SwitchPlus 代理监听地址列表
 pub(crate) fn active_proxy_listeners() -> Vec<(String, u16)> {
     ACTIVE_PROXY_LISTENERS
         .get()
@@ -92,7 +92,7 @@ pub(crate) fn active_proxy_listeners() -> Vec<(String, u16)> {
         .unwrap_or_default()
 }
 
-/// 设置 CC Switch 代理服务器的监听端口
+/// 设置 SwitchPlus 代理服务器的监听端口
 ///
 /// 应在代理服务器启动时调用，以便系统代理检测能正确识别自己的端口
 pub fn set_proxy_port(port: u16) {
@@ -107,7 +107,7 @@ pub fn set_proxy_port(port: u16) {
     }
 }
 
-/// 获取 CC Switch 代理服务器的监听端口
+/// 获取 SwitchPlus 代理服务器的监听端口
 pub(crate) fn get_proxy_port() -> u16 {
     SWITCHPLUS_PROXY_PORT
         .get()
@@ -685,7 +685,7 @@ fn with_remote_dns(mut proxy: url::Url) -> url::Url {
 /// 后台启动的 CLI 访问 `target` 时该用的代理：设置里的全局代理，没配时跟随系统代理。
 ///
 /// Claude Code、agy 只认 `HTTPS_PROXY` 这类环境变量，不读 macOS / Windows 的系统代理设置；
-/// 不替它们取出来，浏览器和 CC Switch 走代理、它们却直连（#11062）。
+/// 不替它们取出来，浏览器和 SwitchPlus 走代理、它们却直连（#11062）。
 pub(crate) fn subprocess_proxy_url(target: &'static str) -> Option<String> {
     get_current_proxy_url().or_else(|| system_proxy_url(target))
 }
@@ -705,7 +705,7 @@ fn system_proxy_url(target: &'static str) -> Option<String> {
 fn proxy_from_matcher(matcher: &Matcher, target: &'static str) -> Option<String> {
     let proxy = matcher.intercept(&http::Uri::from_static(target))?;
     let url = proxy.uri().to_string().trim_end_matches('/').to_string();
-    // 指向 CC Switch 自己端口的不传，和应用内请求一样避免自环
+    // 指向 SwitchPlus 自己端口的不传，和应用内请求一样避免自环
     (!proxy_points_to_loopback(&url)).then_some(url)
 }
 
@@ -719,7 +719,7 @@ fn system_proxy_points_to_loopback() -> bool {
 }
 
 fn proxy_points_to_loopback(value: &str) -> bool {
-    // 检查是否指向 CC Switch 自己的代理端口
+    // 检查是否指向 SwitchPlus 自己的代理端口
     // 只有指向自己的代理才需要跳过，避免递归
     fn is_cc_switch_proxy_port(port: Option<u16>) -> bool {
         let cc_switch_port = get_proxy_port();
@@ -728,7 +728,7 @@ fn proxy_points_to_loopback(value: &str) -> bool {
 
     if let Ok(parsed) = url::Url::parse(value) {
         if let Some(host) = parsed.host_str() {
-            // 只有当主机是 loopback 且端口是 CC Switch 的端口时才返回 true
+            // 只有当主机是 loopback 且端口是 SwitchPlus 的端口时才返回 true
             return host_is_loopback(host) && is_cc_switch_proxy_port(parsed.port());
         }
         return false;
@@ -1098,10 +1098,10 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_proxy_points_to_loopback() {
-        // 设置 CC Switch 代理端口为 15731（默认值）
+        // 设置 SwitchPlus 代理端口为 15731（默认值）
         set_proxy_port(15731);
 
-        // 只有指向 CC Switch 自己端口的 loopback 地址才返回 true
+        // 只有指向 SwitchPlus 自己端口的 loopback 地址才返回 true
         assert!(proxy_points_to_loopback("http://127.0.0.1:15731"));
         assert!(proxy_points_to_loopback("socks5://localhost:15731"));
         assert!(proxy_points_to_loopback("127.0.0.1:15731"));
@@ -1120,7 +1120,7 @@ mod tests {
     fn test_system_proxy_points_to_loopback() {
         let _guard = lock_proxy_env();
 
-        // 设置 CC Switch 代理端口
+        // 设置 SwitchPlus 代理端口
         set_proxy_port(15731);
 
         let keys = [
@@ -1136,7 +1136,7 @@ mod tests {
             std::env::remove_var(key);
         }
 
-        // 指向 CC Switch 端口的代理应该被跳过
+        // 指向 SwitchPlus 端口的代理应该被跳过
         std::env::set_var("HTTP_PROXY", "http://127.0.0.1:15731");
         assert!(system_proxy_points_to_loopback());
 
@@ -1174,7 +1174,7 @@ mod tests {
             Some("http://127.0.0.1:7890")
         );
         assert_eq!(from(""), None);
-        // 指向 CC Switch 自己的端口
+        // 指向 SwitchPlus 自己的端口
         assert_eq!(from(&format!("127.0.0.1:{}", get_proxy_port())), None);
         // 系统设置里排除了这个地址
         assert_eq!(

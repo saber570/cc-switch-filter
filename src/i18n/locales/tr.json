@@ -4120,10 +4120,6 @@
     "error": "{{providerName}} kontrol hatası: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "SwitchPlus güncellemeleri denetlenemedi",
-      "description": "SwitchPlus başlangıçta yeni sürüm olup olmadığını dl.ccswitch.io'ya (yedek olarak github.com'a) sorar; bu sefer başarısız oldu: {{detail}}. Diğer özellikler etkilenmez; ağınız ya da güvenlik duvarınız bunu engelliyorsa yok sayabilirsiniz."
-    },
     "modelsDevSyncFailed": {
       "title": "Model fiyatları eşitlenemedi",
       "description": "SwitchPlus kullanım maliyetlerini hesaplamak için model fiyatlarını düzenli olarak {{source}}'den alır; bu sefer başarısız oldu: {{detail}}. Diğer özellikler etkilenmez."
@@ -5185,11 +5181,11 @@
       "selectAll": "Tümünü seç",
       "selectNone": "Hiçbirini seçme",
       "foundIn": "Bulunan: {{places}}",
-      "foundSwitchPlus": "SwitchPlus klasörü",
       "appsTitle": "İçe aktardıktan sonra bu uygulamalarda etkinleştirin",
       "appsHelpTitle": "Varsayılan olarak hangi uygulamalar işaretlenir",
       "appsHelp": "\"Bulundu\" altında listelenen uygulamalar işaretlenir ve yalnızca orada bulunan Becerileri etkinleştirir; işaretlediğiniz herhangi bir uygulama, içe aktarılan her Beceriyi etkinleştirir. Pi, klasörüne göre belirlendiğinden listelenmez.",
-      "submit": "{{count}}'yi içe aktar"
+      "submit": "{{count}}'yi içe aktar",
+      "foundSwitchPlus": "SwitchPlus klasörü"
     },
     "restore": {
       "lead": "Geri yüklenen Beceriler {{apps}} içinde etkinleştirilir."

@@ -117,7 +117,7 @@ impl UsageExportSpec {
         })
     }
 
-    /// 默认文件名，例如 `CC-Switch-Usage-20261201-20261207.xlsx`。
+    /// 默认文件名，例如 `SwitchPlus-Usage-20261201-20261207.xlsx`。
     pub fn default_file_name(&self, now: DateTime<Local>) -> String {
         let end_ts = self.filters.end_date.unwrap_or_else(|| now.timestamp());
         let end = format_file_date(end_ts).unwrap_or_else(|| now.format("%Y%m%d").to_string());
@@ -127,8 +127,8 @@ impl UsageExportSpec {
             None => format!("All-{end}"),
         };
         let prefix = match self.format {
-            UsageExportFormat::Xlsx => "CC-Switch-Usage",
-            UsageExportFormat::Csv => "CC-Switch-Request-Logs",
+            UsageExportFormat::Xlsx => "SwitchPlus-Usage",
+            UsageExportFormat::Csv => "SwitchPlus-Request-Logs",
         };
         format!("{prefix}-{range}.{}", self.format.extension())
     }
@@ -1262,7 +1262,7 @@ fn export_info_table(meta: &ExportMeta<'_>, log_count: u64) -> SheetTable {
         "Records matching the current filters"
     };
     let info_rows: Vec<(&str, String)> = vec![
-        ("Application", "CC Switch".to_string()),
+        ("Application", "SwitchPlus".to_string()),
         ("Version", env!("CARGO_PKG_VERSION").to_string()),
         (
             "Export Time",
@@ -1303,7 +1303,7 @@ fn export_info_table(meta: &ExportMeta<'_>, log_count: u64) -> SheetTable {
         ),
         (
             "Cost Source",
-            "Stored per-request cost values (CC Switch estimate, not provider billing)".to_string(),
+            "Stored per-request cost values (SwitchPlus estimate, not provider billing)".to_string(),
         ),
         (
             "Token Semantics",
@@ -1323,7 +1323,7 @@ fn export_info_table(meta: &ExportMeta<'_>, log_count: u64) -> SheetTable {
         ),
         (
             "Application Notes",
-            "Application uses CC Switch app type identifiers such as claude, claude-desktop, codex, or gemini".to_string(),
+            "Application uses SwitchPlus app type identifiers such as claude, claude-desktop, codex, or gemini".to_string(),
         ),
         (
             "Pricing Tier Notes",

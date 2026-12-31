@@ -688,7 +688,7 @@
         "title": "애플리케이션 진단 로그",
         "description": "애플리케이션 진단 로그의 출력 수준 제어",
         "enabled": "진단 로그 활성화",
-        "enabledDescription": "cc-switch.log를 제어합니다. 요청 사용 기록과 crash.log는 영향을 받지 않습니다.",
+        "enabledDescription": "switchplus.log를 제어합니다. 요청 사용 기록과 crash.log는 영향을 받지 않습니다.",
         "openLog": "로그 열기",
         "openLogFailed": "로그 위치를 열지 못했습니다: {{error}}",
         "level": "로그 수준",
@@ -951,7 +951,7 @@
       },
       "region": "리전",
       "bucket": "버킷",
-      "bucketPlaceholder": "예: my-cc-switch-bucket",
+      "bucketPlaceholder": "예: my-switchplus-bucket",
       "accessKeyId": "액세스 키 ID",
       "accessKeyIdPlaceholder": "예: AKIA...",
       "secretAccessKey": "비밀 액세스 키",
@@ -4187,10 +4187,6 @@
     "error": "{{providerName}} 검사 오류: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "SwitchPlus 업데이트를 확인하지 못했습니다",
-      "description": "SwitchPlus는 시작할 때 dl.ccswitch.io(예비로 github.com)에 새 버전이 있는지 확인하는데, 이번에는 실패했습니다: {{detail}}. 다른 기능에는 영향이 없습니다. 네트워크나 방화벽에서 막은 경우라면 무시해도 됩니다."
-    },
     "modelsDevSyncFailed": {
       "title": "모델 요금을 동기화하지 못했습니다",
       "description": "SwitchPlus는 사용 비용을 계산하기 위해 주기적으로 {{source}}에서 모델 요금을 가져오는데, 이번에는 실패했습니다: {{detail}}. 다른 기능에는 영향이 없습니다."

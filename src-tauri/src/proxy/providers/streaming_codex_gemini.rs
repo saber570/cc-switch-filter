@@ -409,7 +409,7 @@ pub fn responses_sse_events_from_gemini_response(
     let response_id = responses
         .get("id")
         .and_then(Value::as_str)
-        .unwrap_or("resp_ccswitch");
+        .unwrap_or("resp_switchplus");
     let model = responses.get("model").and_then(Value::as_str).unwrap_or("");
     let usage = responses.get("usage").cloned().unwrap_or_else(|| json!({}));
 

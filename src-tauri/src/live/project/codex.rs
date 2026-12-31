@@ -20,14 +20,14 @@ use crate::live::floor;
 use crate::live::patch::toml::{same_value, shape_error, TomlDocPatch};
 use crate::live::patch::LiveWriteError;
 
-/// CC Switch 写入的路由表 id。
+/// SwitchPlus 写入的路由表 id。
 pub const ROUTE_ID: &str = "switchplus";
 /// 旧版代理官方路由写的表 id。会话按选中的 id 分桶，它让代理下的官方会话自成一桶，
 /// 表一删就 resume 不了，新版不再写；live 里留着的只清理。
 pub const OFFICIAL_PROXY_ROUTE_ID: &str = "switchplus-official";
 /// 把内置 openai 改道到别的地址的顶层键。
 const OPENAI_BASE_URL: &str = "openai_base_url";
-/// CC Switch 生成的模型目录文件名。
+/// SwitchPlus 生成的模型目录文件名。
 pub const CATALOG_FILENAME: &str = "switchplus-model-catalog.json";
 pub use super::claude::PROXY_TOKEN_PLACEHOLDER;
 /// `web_search` 的禁用值。
@@ -50,7 +50,7 @@ const DEFAULT_PROVIDER_ID: &str = "openai";
 /// 允许带覆盖表的内置 provider（上游 `validate_reserved_model_provider_ids` 放行的那几个）。
 const OVERRIDABLE_BUILT_IN_IDS: &[&str] = &["amazon-bedrock", "amazon-bedrock-runtime", "gcp"];
 /// 旧版把顶层 `openai_base_url` 归一成的表 id（`cc-switch`、`cc-switch-2`…）。
-const LEGACY_REROUTE_ID: &str = "switchplus-legacy";
+pub(crate) const LEGACY_REROUTE_ID: &str = "switchplus-legacy";
 
 /// 顶层的关键字段里，直接取行里值的那几个（选路、凭据、模型目录指针另算）。
 pub(crate) const ROW_TOP_FIELDS: &[&str] = &[
@@ -84,7 +84,7 @@ fn is_built_in_id(id: &str) -> bool {
 pub enum RouteAuth {
     /// 表里声明了 `env_key`。
     EnvKey,
-    /// CC Switch 把 Key 写成表的 `experimental_bearer_token`。
+    /// SwitchPlus 把 Key 写成表的 `experimental_bearer_token`。
     Bearer,
     /// 表自己带鉴权（`auth` 命令、`aws`、`Authorization` 头、查询参数），不注入 Key。
     Headers,
@@ -179,7 +179,7 @@ impl CodexProjection {
                 Some(((*key).to_string(), undecorated(value)))
             })
             .collect();
-        // 行里自己指定的模型目录（用户管理的文件）照写；指向 CC Switch 自己目录的不算，
+        // 行里自己指定的模型目录（用户管理的文件）照写；指向 SwitchPlus 自己目录的不算，
         // 那个指针由写入方按有没有生成目录决定。
         if let Some(pointer) = foreign_catalog(&doc) {
             top.push((MODEL_CATALOG_JSON.to_string(), undecorated(pointer.clone())));
@@ -341,19 +341,21 @@ fn declared_auth(table: &dyn TableLike) -> Option<RouteAuth> {
     None
 }
 
-/// 是不是 CC Switch 自己用过的路由 id：现在写的 `custom`、旧版代理官方路由、旧版把顶层
+/// 是不是 SwitchPlus 自己用过的路由 id：现在写的 `switchplus`、旧版代理官方路由、旧版把顶层
 /// `openai_base_url` 归一成的 `cc-switch`（`cc-switch-N`）、旧版预设的 id（会话已经被
-/// 迁到 custom 组，见 `codex_history_migration`）。行里选的是这些 id 时写成 custom；
+/// 迁到 switchplus 组，见 `codex_history_migration`）。行里选的是这些 id 时写成 switchplus；
 /// 别的 id 是用户自己起的，原样写。
 pub fn is_cc_switch_route_id(id: &str) -> bool {
     id == ROUTE_ID
+        || id == "custom"
         || id == OFFICIAL_PROXY_ROUTE_ID
-        || matches!(id, "custom" | "cc-switch" | "cc-switch-official")
-        || id == LEGACY_REROUTE_ID
+        || id == "cc-switch-official"
         || [LEGACY_REROUTE_ID, "cc-switch"].iter().any(|prefix| {
-            id.strip_prefix(prefix)
-                .and_then(|rest| rest.strip_prefix('-'))
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            id == *prefix
+                || id
+                    .strip_prefix(prefix)
+                    .and_then(|rest| rest.strip_prefix('-'))
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
         })
         || crate::codex_history_migration::is_known_cc_switch_legacy_codex_model_provider_id(id)
 }
@@ -374,7 +376,7 @@ fn third_party_route(doc: &DocumentMut, input: &RowInput<'_>) -> Result<Route, A
     let (table, fallback_name, route_id) = match selector.as_deref() {
         Some(id) if !is_built_in_id(id) => match row_table(id) {
             Some(table) => {
-                // 代理注入登录的卡（Copilot、xAI…）是 CC Switch 管的，也写 custom。
+                // 代理注入登录的卡（Copilot、xAI…）是 SwitchPlus 管的，也写 custom。
                 let route_id = if input.proxy_injected_oauth || is_cc_switch_route_id(id) {
                     ROUTE_ID
                 } else {
@@ -611,7 +613,7 @@ pub fn proxy_route_table(name: &str, base_url: &str, requires_openai_auth: bool)
     table
 }
 
-/// 一张能证明是 CC Switch 写进去的 provider 表：id 和地址都对得上某个供应商行的投影。
+/// 一张能证明是 SwitchPlus 写进去的 provider 表：id 和地址都对得上某个供应商行的投影。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownTable {
     pub id: String,
@@ -631,9 +633,9 @@ pub struct CodexConfigPatch {
     /// 不清的模型字段：重写正在用的同一张卡时，行里没写的留着 live 的值。
     pub keep: Vec<Vec<String>>,
     pub route: RouteWrite,
-    /// 生成了模型目录：行里没有自己的指针时，`model_catalog_json` 写成 CC Switch 的目录。
+    /// 生成了模型目录：行里没有自己的指针时，`model_catalog_json` 写成 SwitchPlus 的目录。
     pub catalog: bool,
-    /// 旧版按别的 id 写进去的表，能证明是 CC Switch 写的就删掉（里面可能有真实 Key）。
+    /// 旧版按别的 id 写进去的表，能证明是 SwitchPlus 写的就删掉（里面可能有真实 Key）。
     pub retired: Vec<KnownTable>,
 }
 
@@ -715,7 +717,7 @@ pub fn without_row_catalog(config_text: &str) -> Option<String> {
     Some(doc.to_string())
 }
 
-/// 顶层指向别的目录（不是 CC Switch 生成的那个）的 `model_catalog_json`。
+/// 顶层指向别的目录（不是 SwitchPlus 生成的那个）的 `model_catalog_json`。
 pub fn foreign_catalog(doc: &DocumentMut) -> Option<&TomlValue> {
     doc.get(MODEL_CATALOG_JSON)
         .and_then(Item::as_value)
@@ -726,7 +728,7 @@ pub fn foreign_catalog(doc: &DocumentMut) -> Option<&TomlValue> {
         })
 }
 
-/// live 的 `model_catalog_json` 指向 CC Switch 生成的目录：新启动的 Codex 读的是它。
+/// live 的 `model_catalog_json` 指向 SwitchPlus 生成的目录：新启动的 Codex 读的是它。
 pub fn live_catalog_is_ours(config_text: &str) -> bool {
     config_text.parse::<DocumentMut>().ok().is_some_and(|doc| {
         doc.get(MODEL_CATALOG_JSON)
@@ -735,7 +737,7 @@ pub fn live_catalog_is_ours(config_text: &str) -> bool {
     })
 }
 
-/// 行里自己指定的模型目录指针（投影的 `top` 只收不是 CC Switch 的指针）。它和别的关键
+/// 行里自己指定的模型目录指针（投影的 `top` 只收不是 SwitchPlus 的指针）。它和别的关键
 /// 字段一样只属于这一家：切到别家时第 1 步清掉。
 pub fn row_catalog_pointer(top: &[(String, TomlValue)]) -> Option<&(String, TomlValue)> {
     top.iter().find(|(key, _)| key == MODEL_CATALOG_JSON)
@@ -759,7 +761,7 @@ impl CodexConfigPatch {
         let root = doc.as_table_mut();
 
         // 1. 清空顶层关键字段。目标里也有的（含选路要写的）留给后面原位改值。模型目录指针
-        //    同样不论原来指向哪里：要写 CC Switch 的目录时留给第 5 步原位改值，否则删掉。
+        //    同样不论原来指向哪里：要写 SwitchPlus 的目录时留给第 5 步原位改值，否则删掉。
         let doomed: Vec<String> = root
             .iter()
             .map(|(key, _)| key.to_string())
@@ -885,7 +887,7 @@ impl CodexConfigPatch {
             .as_table_like_mut()
             .ok_or_else(|| shape_error(path, &["model_providers".to_string()]))?;
 
-        // 旧版留下的保留 id 表会让 Codex 整份拒绝加载：能证明是 CC Switch 写的删掉，
+        // 旧版留下的保留 id 表会让 Codex 整份拒绝加载：能证明是 SwitchPlus 写的删掉，
         // 其余按原样改名成 switchplus-N（不知道用户在乎其中哪些键）。
         for id in RESERVED_TABLE_IDS {
             let Some(item) = providers.get(id) else {
@@ -928,7 +930,7 @@ impl CodexConfigPatch {
                 }
             }
             RouteWrite::Default | RouteWrite::BuiltIn { table: None, .. } => {
-                // custom 表是 CC Switch 的，没人选它了也留着（改成不带真实 Key 的休眠形态
+                // custom 表是 SwitchPlus 的，没人选它了也留着（改成不带真实 Key 的休眠形态
                 // 由切回官方负责）：这里保持原样，只保证不留真实 Key。
                 if let Some(item) = providers.get_mut(ROUTE_ID) {
                     if let Some(table) = item.as_table_like_mut() {
@@ -1212,7 +1214,7 @@ mod tests {
             }
         }
 
-        // 代理注入登录的卡（Copilot 等）是 CC Switch 管的，不按行里的 id 分组。
+        // 代理注入登录的卡（Copilot 等）是 SwitchPlus 管的，不按行里的 id 分组。
         let settings = row(json!({}), &relay("copilot"));
         let projection = CodexProjection::of(&RowInput {
             settings: &settings,
@@ -1266,7 +1268,7 @@ mod tests {
             RouteWrite::Own {
                 id: "mine".to_string(),
                 table,
-                dormant_base_url: "http://127.0.0.1:15721/v1".to_string(),
+                dormant_base_url: "http://127.0.0.1:15731/v1".to_string(),
             },
             live,
         );
@@ -1534,7 +1536,7 @@ command = "keep"
     #[cfg(target_os = "windows")]
     fn catalog_pointer_rewrites_an_absolute_pointer_to_the_bare_filename_in_wsl_mode() {
         // 4.0.27/4.0.28 已写下的绝对指针，下次写入时改回裸文件名。
-        let live = "model_catalog_json = 'C:\\Users\\user\\.codex\\cc-switch-model-catalog.json'\n\n[desktop]\nrunCodexInWindowsSubsystemForLinux = true\n";
+        let live = "model_catalog_json = 'C:\\Users\\user\\.codex\\switchplus-model-catalog.json'\n\n[desktop]\nrunCodexInWindowsSubsystemForLinux = true\n";
         let doc = apply_catalog(live, Path::new(r"C:\Users\user\.codex\config.toml"));
         assert_eq!(catalog_pointer(&doc), CATALOG_FILENAME);
     }

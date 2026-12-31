@@ -22,10 +22,6 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/contexts/UpdateContext", () => ({
-  useUpdate: () => ({ hasUpdate: false, updateInfo: null }),
-}));
-
 const auth = vi.hoisted(() => ({ needsAttention: false }));
 
 vi.mock("@/hooks/useSidebarStatus", () => ({

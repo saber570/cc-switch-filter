@@ -4187,10 +4187,6 @@
     "error": "{{providerName}} のチェックでエラーが発生しました: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "SwitchPlus の更新を確認できませんでした",
-      "description": "SwitchPlus は起動時に dl.ccswitch.io（予備として github.com）に新しいバージョンを問い合わせますが、今回は失敗しました：{{detail}}。ほかの機能には影響しません。ネットワークやファイアウォールで遮断している場合は無視してかまいません。"
-    },
     "modelsDevSyncFailed": {
       "title": "モデル料金を同期できませんでした",
       "description": "SwitchPlus は利用料金の計算のため、定期的に {{source}} からモデル料金を取得しますが、今回は失敗しました：{{detail}}。ほかの機能には影響しません。"
@@ -5252,11 +5248,11 @@
       "selectAll": "すべて選択",
       "selectNone": "選択を解除",
       "foundIn": "見つかった場所：{{places}}",
-      "foundSwitchPlus": "SwitchPlus のフォルダー",
       "appsTitle": "取り込み後に有効にするアプリ",
       "appsHelpTitle": "既定でチェックされるアプリ",
       "appsHelp": "「見つかった場所」のアプリは既定でチェックされ、そこで見つかった Skill だけを有効にします。追加でチェックしたアプリでは取り込むすべての Skill を有効にします。Pi はフォルダーで判定するためここにはありません。",
-      "submit": "{{count}} 件を取り込む"
+      "submit": "{{count}} 件を取り込む",
+      "foundSwitchPlus": "SwitchPlus のフォルダー"
     },
     "restore": {
       "lead": "復元後は {{apps}} で有効になります。"

@@ -688,7 +688,7 @@
         "title": "Diagnoseprotokolle der Anwendung",
         "description": "Ausgabestufe der Diagnoseprotokolle der Anwendung steuern",
         "enabled": "Diagnoseprotokolle aktivieren",
-        "enabledDescription": "Steuert cc-switch.log; Nutzungsdaten von Anfragen und crash.log sind nicht betroffen",
+        "enabledDescription": "Steuert switchplus.log; Nutzungsdaten von Anfragen und crash.log sind nicht betroffen",
         "openLog": "Protokoll öffnen",
         "openLogFailed": "Der Speicherort des Protokolls konnte nicht geöffnet werden: {{error}}",
         "level": "Protokollstufe",
@@ -951,7 +951,7 @@
       },
       "region": "Region",
       "bucket": "Bucket",
-      "bucketPlaceholder": "z. B. my-cc-switch-bucket",
+      "bucketPlaceholder": "z. B. my-switchplus-bucket",
       "accessKeyId": "Zugriffsschlüssel-ID",
       "accessKeyIdPlaceholder": "z. B. AKIA …",
       "secretAccessKey": "Geheimer Zugriffsschlüssel",
@@ -1259,7 +1259,7 @@
     "importFailedError": "Konfigurationsimport fehlgeschlagen: {{message}}",
     "exportFailedError": "Konfigurationsexport fehlgeschlagen:",
     "restartRequired": "Neustart erforderlich",
-    "restartRequiredMessage": "Eine Änderung des CC-Switch-Konfigurationsverzeichnisses erfordert einen Neustart der Anwendung, damit sie wirksam wird. Jetzt neu starten?",
+    "restartRequiredMessage": "Eine Änderung des SwitchPlus-Konfigurationsverzeichnisses erfordert einen Neustart der Anwendung, damit sie wirksam wird. Jetzt neu starten?",
     "restartNow": "Jetzt neu starten",
     "restartLater": "Später neu starten",
     "restartFailed": "Der Neustart der Anwendung ist fehlgeschlagen, bitte schließen Sie sie manuell und öffnen Sie sie erneut.",
@@ -1937,7 +1937,7 @@
       "apinebula": "APINEBULA bietet CC-Switch-Nutzern einen Sonderrabatt: Registrieren Sie sich über den Link und geben Sie bei Ihrer ersten Aufladung den Promo-Code „ccswitch“ ein, um 10 % Rabatt zu erhalten.",
       "patewayai": "PatewayAI ist ein API-Relay-Anbieter für erfahrene KI-Entwickler und unterstützt Claude, die GPT-Serie sowie zahlreiche gängige chinesische Modelle vollständig. Alle Modelle stammen aus offiziellen, hochwertigen Kanälen – nie verwässert, nie gefälscht – und die Abrechnung ist transparent und nachvollziehbar. Der Sparmodus kostet nur ab 5 % des Originalpreises. Registrieren Sie sich über diesen Link und erhalten Sie 1 $ Testguthaben gratis; mit gelegentlichen Aktionen gibt es weiteres Gratisguthaben. Die Plattform bietet außerdem Nebenläufigkeit auf Unternehmensniveau, eine eigene Admin-Konsole, formelle Verträge und Rechnungen sowie einen beidseitigen Empfehlungsbonus auf Aufladungen von bis zu 150 $.",
       "claudecn": "ClaudeCN ist ein KI-Gateway auf Unternehmensniveau, betrieben von einem eingetragenen Unternehmen, und unterstützt Beschaffungsprozesse von Unternehmen mit Firmenzahlungen, Verträgen und Compliance-Garantien.",
-      "runapi": "RunAPI bietet CC-Switch-Nutzern besondere Vorteile. Registrieren Sie sich über diesen Link und erhalten Sie 10 % Rabatt auf Ihre erste Aufladung.",
+      "runapi": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
       "opencode_go": "OpenCode Go bietet Abo-Zugang zu einer Reihe von Coding-Modellen. Tarifdetails ansehen und über diesen Link abonnieren.",
       "cubence": "Cubence ist ein offizieller Partner von SwitchPlus. Registrieren Sie sich über diesen Link und geben Sie beim Aufladen den Promo-Code „CCSWITCH“ ein, um bei jeder Aufladung 10 % Rabatt zu erhalten",
       "aigocode": "Eine abonnementbasierte KI-Coding-Plattform, nicht nur Abrechnung pro Token. Ein Konto, ein Monatstarif für Claude Code, Codex und Gemini, mit Direktverbindung auf dem Festland und schnellen Antworten. Abonnieren Sie über diesen Link und erhalten Sie 10 % zusätzliche Credits!",
@@ -1946,33 +1946,33 @@
       "crazyrouter": "CrazyRouter bietet CC-Switch-Nutzern einen exklusiven Bonus – 30 % zusätzliches Guthaben auf Ihre erste Aufladung!",
       "sssaicode": "SSAI Code bietet CC-Switch-Nutzern einen exklusiven Bonus – 10 $ zusätzliches Guthaben bei jeder Aufladung!",
       "siliconflow": "SiliconFlow ist ein offizieller Partner von SwitchPlus",
-      "ucloud": "Compshare bietet CC-Switch-Nutzern einen exklusiven Bonus – registrieren Sie sich über diesen Link und erhalten Sie ¥5 Plattform-Testguthaben!",
+      "ucloud": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
       "micu": "Micu ist ein offizieller Partner von SwitchPlus",
-      "shengsuanyun": "Shengsuanyun bietet CC-Switch-Nutzern exklusive Vorteile. Neue Nutzer, die sich über diesen Link registrieren, erhalten ¥10 Gratisguthaben und 10 % Bonus auf die erste Aufladung!",
-      "doubaoseed": "DouBao bietet CC-Switch-Nutzern exklusive Vorteile: Registrieren Sie sich über diesen Link und erhalten Sie 500K Token Inferenzguthaben für alle DouBao-Textmodelle sowie 5M Token kostenloses Seedance-2.0-Guthaben.",
-      "volcengine_agentplan": "Volcengine Ark Agent Plan bietet CC-Switch-Nutzern exklusive Vorteile: Abonnieren Sie über diesen Link, und Neukunden erhalten in den ersten zwei Monaten 75 % Rabatt sowie mit dem exklusiven Einladungscode 6J6FV5N2 weitere 5 % Rabatt – schon ab ¥9,4/Monat!",
-      "volcengine_codingplan": "Volcengine Ark Coding Plan bietet CC-Switch-Nutzern exklusive Vorteile: Abonnieren Sie über diesen Link, und Neukunden erhalten in den ersten zwei Monaten 75 % Rabatt sowie mit dem exklusiven Einladungscode 6J6FV5N2 weitere 5 % Rabatt – schon ab ¥9,4/Monat!",
+      "shengsuanyun": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "doubaoseed": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "volcengine_agentplan": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "volcengine_codingplan": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
       "byteplus": "Registrieren Sie sich über diesen Link und erhalten Sie pro Modell 500.000 Token kostenloses Inferenzkontingent.",
       "subrouter": "SubRouter ist ein KI-Relay-Aggregator, der mit einem Schlüssel Zugriff auf mehrere Modelle und Anbieter ermöglicht.",
       "qiniu": "Qiniu Cloud ist ein Multiprotokoll-KI-Relay: ein Schlüssel für native Claude-, GPT- und Gemini-Modelle, mit Unterstützung der Anthropic-, OpenAI- und Gemini-APIs.",
-      "haoai": "hao.ai ist ein schnelles, stabiles, einheitliches LLM-API-Gateway für Entwickler und Teams: Mit einem Schlüssel erreichen Sie GPT, Claude, Grok und weitere führende Modelle über OpenAI- und Anthropic-kompatible APIs, mit Modell-Routing, Failover und vollständigen Anfrageprotokollen, zu Preisen ab 15 % der offiziellen Referenzpreise. CC-Switch-Nutzer, die sich über diesen Link registrieren, erhalten 5 % Bonusguthaben auf ihre erste Bestellung!",
-      "stringai": "StringAI ist eine preiswerte, schnelle und stabile Modell-API-Plattform mit Zugang zu KI-Coding, Bildgenerierung, Sprachsynthese und Videogenerierung aus einer Hand. Exklusives Angebot für CC-Switch-Nutzer: Registrieren Sie sich über diesen Link und erhalten Sie bei Ihrer ersten Aufladung von 3,74 $ zusätzlich 3,74 $ Bonusguthaben!",
-      "fenno": "Fenno.ai ist ein stabiler, effizienter API-Relay mit Zugang zu zahlreichen gängigen Modellen. Exklusives Angebot für CC-Switch-Nutzer: Abonnieren Sie über diesen Link den Testtarif für 1,99 $ mit 50 $ Guthaben, gültig für 7 Tage!",
-      "teamorouter": "TeamoRouter bietet Claude Code einen Schlüssel für Opus 5.5, Sonnet 5.5 und Fable 5.1, mit Opus 5.5 für etwa 28 % des offiziellen Preises, nutzungsbasiert abgerechnet, über das native Anthropic-Protokoll. CC-Switch-Nutzer, die sich über diesen Link registrieren, erhalten 10 % zusätzliches Guthaben auf eine erste Aufladung von 10 $, 20 $ oder 50 $!",
+      "haoai": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "stringai": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "fenno": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "teamorouter": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
       "ppio": "PPIO ist ein führender unabhängiger Agentic-Cloud-Anbieter in China und stellt alle führenden Open-Source-Modelle über einen einzigen API-Schlüssel bereit. Registrieren Sie sich über diesen Link und schließen Sie die Identitätsprüfung ab, um einen Gutschein über ¥10 zu erhalten.",
       "xycai": "XycAi ist eine Token-Fabrik auf Unternehmensniveau: Zugang zu über 200 globalen Modellen mit einem Klick, automatische SLA-Entschädigung und 100 % Erstattung bei fehlerhaften Cache-Abrechnungen!",
       "9527code": "9527 CODE ist eine umfassende KI-Relay-Plattform auf Unternehmensniveau und liefert schnelles, stabiles Relay für Claude Code, Codex und weitere gängige Modelle. Ein Jahr Dauerbetrieb, 99,9 % Dienststabilität und menschlicher technischer Support rund um die Uhr. Neue Nutzer können beim Support Testguthaben anfragen, mit unbegrenztem Empfehlungs-Cashback!",
       "soleapi": "SoleAPI ist ein KI-Modell-Gateway für Entwickler und Unternehmen: Mit einem API-Schlüssel erreichen Sie über 30 führende Modelle wie Claude, GPT und Gemini, nativ kompatibel mit den OpenAI- und Anthropic-Protokollen, mit intelligentem Echtzeit-Routing, Failover in Millisekunden, 99,99 % Verfügbarkeit und 24/7-Support. Registrieren Sie sich über den Empfehlungslink und erhalten Sie kostenloses Testguthaben sowie dauerhaftes Cashback, wenn eingeladene Freunde aufladen!",
       "fluxa": "FluxA und Baidu AI Cloud haben gemeinsam AgenticPlan gestartet, mit dem KI-Agents Modelle, APIs und Tools eigenständig kaufen, verwalten und nutzen können. Enthalten ist der Baidu Qianfan TokenPlan mit bis zu 40 % Rabatt auf Flaggschiff-Modelle wie DeepSeek V4, GLM 5.2 und Kimi sowie Bonus-API-Guthaben für FluxA AgentMarket, das über 13.000 kostenpflichtige APIs für Suche, Web-Scraping, soziale Medien, Finanzen, Krypto, Bild- und Videogenerierung freischaltet.",
       "88api": "88API ist eine All-in-one-Multimodell-API-Plattform eines Hongkonger Unternehmens mit einheitlichem Zugang zu Text-, Bild-, Sprach- und Videomodellen. Sie akzeptiert gängige internationale Zahlungsmethoden, kann Rechnungen ausstellen und bietet stabilen Service auf Unternehmensniveau. Registrieren Sie sich über den exklusiven Link und erhalten Sie Bonusguthaben!",
-      "modelflare": "Modelflare ist ein stabiles, günstigeres KI-Modell-Gateway: Mit einem Schlüssel erreichen Sie GPT, Claude, Gemini, Grok und weitere führende Modelle. Exklusiv für CC-Switch-Nutzer: Mit dem Code „CCSWITCH“ bei der ersten Aufladung 10 % Rabatt!",
-      "layso": "LAYSO AI ist ein hochstabiler, preiswerter KI-API-Anbieter mit über 100 gängigen Modellen: GPT ab dem 0,025-fachen Preis, chinesische Modelle ab 25 % des offiziellen Preises und keine zusätzliche doppelte Abrechnung für GPT-Kontext. Exklusiver Promo-Code für CC-Switch-Nutzer: Mit \"ccswitch\" erhalten Neukunden 10 % Rabatt auf die erste Aufladung!",
+      "modelflare": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "layso": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
       "modelgo": "Bis zu 25 $ Bonus auf die erste Aufladung und 50 % Rabatt auf DeepSeek V4.1 Flash 1214",
       "wahoai": "Bei WahoAI registrieren und 10 % Rabatt auf die erste persönliche Aufladung erhalten. Neue Nutzer, die sich über diesen Link registrieren, bekommen den Rabattcode beim Aufladen automatisch eingetragen. Einmal pro Person, gültig bis 27. Januar 2027, 17:29 Uhr (UTC+8).",
       "alltokens": "AllTokens setzt auf Stabilität und Ehrlichkeit und will jeden KI-Aufruf stabil, echt und vertrauenswürdig machen: zuverlässiger Service, transparente Abrechnung und eine Plattform für GPT, Claude, Gemini, Grok, DeepSeek, GLM, Kimi und weitere führende Modelle, mit nutzungsbasierter Abrechnung und Ausgabenlimits. Bei der Registrierung gibt es 1 $ Testguthaben gratis!",
       "alltokens_si": "AllTokens SI setzt auf Stabilität und Ehrlichkeit: eine Token-Relay- und Team-Kollaborationsplattform für Unternehmen. Mitglieder, Schlüssel, Nutzung und Guthaben liegen in einer einzigen Firmenkonsole, und klare Berechtigungen und Ausgabenlimits halten die Teamnutzung nachvollziehbar und unter Kontrolle.",
-      "openmodel": "OpenModel bietet clientspezifische Rabatte von bis zu 90 % für Codex und 60 % für Claude Code auf unterstützte Modelle. CC-Switch-Nutzer, die sich über diesen Link registrieren und den Promo-Code „cc-switch“ verwenden, erhalten 10 % Rabatt auf ihre erste Aufladung!",
-      "buytoken": "BuyToken bietet Relay-Zugang für Claude Code, Codex, DeepSeek und mehr, mit Nebenläufigkeit auf Unternehmensniveau und schneller Rechnungsstellung – gebaut als stabiler Dauerdienst. CC-Switch-Nutzer, die sich über diesen Link registrieren, erhalten ¥3 Testguthaben und 10 % Rabatt auf ihre erste Aufladung!"
+      "openmodel": "Leistungen und Preise finden Sie auf der Website des Anbieters.",
+      "buytoken": "Leistungen und Preise finden Sie auf der Website des Anbieters."
     },
     "presets": {
       "ucloud": "Compshare",
@@ -4187,10 +4187,6 @@
     "error": "Fehler bei der Prüfung von {{providerName}}: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "Suche nach SwitchPlus-Updates fehlgeschlagen",
-      "description": "Beim Start fragt SwitchPlus dl.ccswitch.io (ersatzweise github.com) nach einer neuen Version, diesmal ohne Erfolg: {{detail}}. Alles andere funktioniert weiter; blockiert dein Netzwerk oder deine Firewall die Anfrage, kannst du das ignorieren."
-    },
     "modelsDevSyncFailed": {
       "title": "Modellpreise konnten nicht synchronisiert werden",
       "description": "SwitchPlus lädt regelmäßig Modellpreise von {{source}}, um Nutzungskosten zu berechnen, diesmal ohne Erfolg: {{detail}}. Alles andere funktioniert weiter."
@@ -5256,7 +5252,7 @@
       "appsHelpTitle": "Welche Apps standardmäßig angehakt sind",
       "appsHelp": "Apps, die unter „Gefunden in“ aufgeführt sind, sind angehakt und aktivieren nur die dort gefundenen Skills; jede andere App, die Sie anhaken, aktiviert jeden importierten Skill. Pi wird anhand seines Ordners bestimmt und ist daher nicht aufgeführt.",
       "submit": "{{count}} importieren",
-      "foundSwitchPlus": "CC-Switch-Ordner"
+      "foundSwitchPlus": "SwitchPlus-Ordner"
     },
     "restore": {
       "lead": "Wiederhergestellte Skills werden in {{apps}} aktiviert."

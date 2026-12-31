@@ -260,7 +260,7 @@ export const geminiProviderPresets: GeminiProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     // 三个 Gemini 4 型号 Gemini-4 分组都有，且带 gemini 端点类型；Hydrogen 覆盖的分组最多
     // （layso.ai/api/pricing，2026-12-26），未用真 Key 验证
     settingsConfig: {
@@ -282,8 +282,7 @@ export const geminiProviderPresets: GeminiProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     // 未用真 Key 验证：多轮工具调用时 thought_signature 是否由上游补回未知
     settingsConfig: {
       env: {
@@ -967,7 +966,7 @@ export const geminiProviderPresets: GeminiProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     // 三个 Gemini 4 型号 default 和 Gemini 分组都有，且带 gemini 端点类型
     // （deeprouter.top/api/pricing，2026-12-25）
     settingsConfig: {

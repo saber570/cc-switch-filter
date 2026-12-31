@@ -437,7 +437,7 @@ pub(crate) fn sync_single_server_to_cursor_mcp_with_registry(
             .is_some_and(|existing| *existing != entry);
     if taken {
         log::warn!(
-            "{} 里已有同名的 MCP 服务器 '{id}'，不是 CC Switch 写的，保留原样",
+            "{} 里已有同名的 MCP 服务器 '{id}'，不是 SwitchPlus 写的，保留原样",
             path.display()
         );
         return Ok(());

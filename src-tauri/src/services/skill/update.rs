@@ -711,7 +711,7 @@ impl SkillService {
         match Self::inspect_pi_skill_destination(source, destination, directory, app) {
             Err(error) if matches!(app, AppType::Pi | AppType::Omp | AppType::StepCode) => {
                 log::warn!(
-                    "跳过更新 {:?} 中不受 CC Switch 管理的同名 Skill {}: {error}",
+                    "跳过更新 {:?} 中不受 SwitchPlus 管理的同名 Skill {}: {error}",
                     app,
                     destination.display()
                 );

@@ -688,7 +688,7 @@
         "title": "Диагностические журналы приложения",
         "description": "Управляйте уровнем вывода диагностических журналов приложения",
         "enabled": "Включить диагностические журналы",
-        "enabledDescription": "Управляет cc-switch.log; записи статистики запросов и crash.log не затрагиваются",
+        "enabledDescription": "Управляет switchplus.log; записи статистики запросов и crash.log не затрагиваются",
         "openLog": "Открыть журнал",
         "openLogFailed": "Не удалось открыть расположение журнала: {{error}}",
         "level": "Уровень логирования",
@@ -951,7 +951,7 @@
       },
       "region": "Регион",
       "bucket": "Бакет",
-      "bucketPlaceholder": "например, my-cc-switch-bucket",
+      "bucketPlaceholder": "например, my-switchplus-bucket",
       "accessKeyId": "ID ключа доступа",
       "accessKeyIdPlaceholder": "например, AKIA...",
       "secretAccessKey": "Секретный ключ доступа",
@@ -4187,10 +4187,6 @@
     "error": "{{providerName}}: ошибка проверки: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "Не удалось проверить обновления SwitchPlus",
-      "description": "При запуске SwitchPlus запрашивает dl.ccswitch.io (запасной вариант — github.com), есть ли новая версия; на этот раз не получилось: {{detail}}. На остальные функции это не влияет; если запрос блокирует сеть или брандмауэр, это можно игнорировать."
-    },
     "modelsDevSyncFailed": {
       "title": "Не удалось синхронизировать цены моделей",
       "description": "SwitchPlus периодически загружает цены моделей с {{source}}, чтобы считать стоимость использования; на этот раз не получилось: {{detail}}. На остальные функции это не влияет."

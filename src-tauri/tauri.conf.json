@@ -69,12 +69,17 @@
     },
     "publisher": "chow",
     "homepage": "https://github.com/saber570/cc-switch-filter",
-    "resources": ["../LICENSE", "../THIRD_PARTY_NOTICES.md"]
+    "resources": [
+      "../LICENSE",
+      "../THIRD_PARTY_NOTICES.md"
+    ]
   },
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["switchplus"]
+        "schemes": [
+          "switchplus"
+        ]
       }
     }
   }

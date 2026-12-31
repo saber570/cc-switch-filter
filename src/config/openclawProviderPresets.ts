@@ -1138,7 +1138,7 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     // Chat Completions 入口 /v1；GPT 各分组都有这两个 GPT 型号，DeepSeek 要 Key 选了它的分组或自动路由
     // （layso.ai/api/pricing，2026-12-26），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -1173,8 +1173,7 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
     // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -3068,7 +3067,7 @@ export const openclawProviderPresets: OpenClawProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     settingsConfig: {
       baseUrl: "https://deeprouter.top",
       apiKey: "",

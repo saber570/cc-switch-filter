@@ -286,7 +286,7 @@ export interface ClaudeStackModel {
 export type SkillSyncMethod = "auto" | "symlink" | "copy";
 
 // Skill 存储位置
-export type SkillStorageLocation = "switch_plus" | "unified";
+export type SkillStorageLocation = "switch_plus" | "cc_switch" | "unified";
 
 // Claude API 格式类型
 // - "anthropic": 原生 Anthropic Messages API 格式，直接透传

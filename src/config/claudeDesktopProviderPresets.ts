@@ -436,7 +436,7 @@ export const claudeDesktopProviderPresets: ClaudeDesktopProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     category: "aggregator",
     baseUrl: "https://api.layso.ai",
     mode: "direct",
@@ -456,8 +456,7 @@ export const claudeDesktopProviderPresets: ClaudeDesktopProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     category: "aggregator",
     baseUrl: "https://api.modelgo.ai",
     // Claude ID 用点号且没有 Haiku（modelgo.ai/models，2026-12-16），不能透传；
@@ -1200,7 +1199,7 @@ export const claudeDesktopProviderPresets: ClaudeDesktopProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     category: "aggregator",
     baseUrl: "https://deeprouter.top",
     mode: "direct",

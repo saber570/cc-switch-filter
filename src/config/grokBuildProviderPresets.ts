@@ -208,7 +208,7 @@ export const grokBuildProviderPresets: GrokBuildProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     auth: grokAuth(),
     // Grok-1 分组的 grok-4.7 标了 Responses（layso.ai/api/pricing，2026-12-26）
     config: grokPresetConfig("LAYSO AI", "https://api.layso.ai/v1", "grok-4.7"),
@@ -220,8 +220,7 @@ export const grokBuildProviderPresets: GrokBuildProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     auth: grokAuth(),
     // grok-4.7 的模型页声明支持 Responses（modelgo.ai/models/grok-4.7，2026-12-16）
     config: grokPresetConfig(
@@ -641,7 +640,7 @@ export const grokBuildProviderPresets: GrokBuildProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     auth: grokAuth(),
     // default / Grok 分组都有 grok-4.7（deeprouter.top/api/pricing，2026-12-25）
     config: grokPresetConfig(

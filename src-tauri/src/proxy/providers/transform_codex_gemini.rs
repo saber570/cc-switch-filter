@@ -1247,7 +1247,7 @@ fn convert_responses_items_to_contents(
                         parts.push(json!({ "functionResponse": function_response }));
                         if !media_parts.is_empty() {
                             parts.push(json!({
-                                "text": format!("[cc-switch: media output of tool call {call_id}]")
+                                "text": format!("[switchplus: media output of tool call {call_id}]")
                             }));
                             parts.extend(media_parts);
                         }

@@ -122,8 +122,7 @@ const handWrittenPresets: CodebuddyProviderPreset[] = [
     name: "ModelGo",
     providerKey: "gpt-6.2-sol",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     category: "aggregator",
     isPartner: true,
     partnerPromotionKey: "modelgo",
@@ -146,7 +145,7 @@ const handWrittenPresets: CodebuddyProviderPreset[] = [
     name: "DeepRouter",
     providerKey: "gpt-6.3-astra",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     category: "aggregator",
     isPartner: true,
     partnerPromotionKey: "deeprouter",

@@ -566,7 +566,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     // Chat Completions 入口 /v1；GPT 各分组都有这两个 GPT 型号，DeepSeek 要 Key 选了它的分组或自动路由
     // （layso.ai/api/pricing，2026-12-26），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -587,8 +587,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
     // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -1618,7 +1617,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     settingsConfig: {
       name: "deeprouter",
       base_url: "https://deeprouter.top",
@@ -2529,7 +2528,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       "https://platform.minimax.cn/user-center/basic-information/interface-key",
     providerKey: "switchplus-minimax-payg",
     settingsConfig: {
-      name: "cc-switch-minimax-payg",
+      name: "switchplus-minimax-payg",
       base_url: "https://api.minimax.cn/v1",
       api_key: "",
       api_mode: "chat_completions",
@@ -2541,7 +2540,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
     icon: "minimax",
     iconColor: "#FF6B6B",
     suggestedDefaults: {
-      model: { default: "MiniMax-M4", provider: "cc-switch-minimax-payg" },
+      model: { default: "MiniMax-M4", provider: "switchplus-minimax-payg" },
     },
   },
   {
@@ -2554,7 +2553,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       "https://platform.minimax.io/user-center/basic-information/interface-key",
     providerKey: "switchplus-minimax-en-payg",
     settingsConfig: {
-      name: "cc-switch-minimax-en-payg",
+      name: "switchplus-minimax-en-payg",
       base_url: "https://api.minimax.io/v1",
       api_key: "",
       api_mode: "chat_completions",
@@ -2568,7 +2567,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
     suggestedDefaults: {
       model: {
         default: "MiniMax-M4",
-        provider: "cc-switch-minimax-en-payg",
+        provider: "switchplus-minimax-en-payg",
       },
     },
   },

@@ -114,7 +114,7 @@ fn read_for_write(path: &Path) -> Result<JsoncDocument, AppError> {
     }
     serde_json::from_str::<Value>(&text).map_err(|_| {
         AppError::Config(format!(
-            "WorkBuddy Code MCP file {} is not plain JSON (comments or trailing commas); CC Switch will not rewrite it",
+            "WorkBuddy Code MCP file {} is not plain JSON (comments or trailing commas); SwitchPlus will not rewrite it",
             path.display()
         ))
     })?;

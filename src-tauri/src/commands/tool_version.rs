@@ -1441,7 +1441,7 @@ async fn fetch_opencode_v2_npm_with_fallback(
 async fn fetch_opencode_v2_release(client: &reqwest::Client) -> Option<String> {
     let releases: Vec<serde_json::Value> = client
         .get("https://api.github.com/repos/anomalyco/opencode/releases?per_page=30")
-        .header("User-Agent", "cc-switch")
+        .header("User-Agent", "switchplus")
         .header("Accept", "application/vnd.github+json")
         .timeout(LATEST_PROBE_TIMEOUT)
         .send()
@@ -1496,7 +1496,7 @@ async fn fetch_copilot_github_release(
     }
     if let Some(resp) = client
         .get("https://api.github.com/repos/github/copilot-cli/releases?per_page=20")
-        .header("User-Agent", "cc-switch")
+        .header("User-Agent", "switchplus")
         .header("Accept", "application/vnd.github+json")
         .timeout(LATEST_PROBE_TIMEOUT)
         .send()

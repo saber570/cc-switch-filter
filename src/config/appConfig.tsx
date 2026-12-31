@@ -23,7 +23,7 @@ export const DEFAULT_VISIBLE_APPS = Object.fromEntries(
 
 type AppScopeSettings = Pick<Settings, "visibleApps" | "managedApps">;
 
-/** 这个应用是否启用（归 CC Switch 管）。没有名单时全部启用，和后端 `scope::app_enabled` 一致。 */
+/** 这个应用是否启用（归 SwitchPlus 管）。没有名单时全部启用，和后端 `scope::app_enabled` 一致。 */
 export function isAppManaged(
   settings: AppScopeSettings | null | undefined,
   app: AppId,

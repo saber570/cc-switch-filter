@@ -79,8 +79,9 @@ pub enum SyncMethod {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SkillStorageLocation {
-    /// CC Switch 管理目录 (~/.switchplus/skills/)
+    /// SwitchPlus 管理目录 (~/.switchplus/skills/)
     #[default]
+    #[serde(alias = "cc_switch")]
     SwitchPlus,
     /// Agent Skills 统一标准目录 (~/.agents/skills/)
     Unified,
@@ -1291,7 +1292,7 @@ impl SkillService {
                     }
 
                     // Pi、Omp 目录可能包含用户自己维护的同名 Skill。删除 SSOT 前仅移除
-                    // 能验证为 CC Switch 部署的副本；其余路径保留并返回警告。
+                    // 能验证为 SwitchPlus 部署的副本；其余路径保留并返回警告。
                     for (app, destination) in removal_paths {
                         if let Err(err) = Self::remove_verified_pi_destination(
                             &source,
@@ -1308,7 +1309,7 @@ impl SkillService {
                     }
 
                     // 其他应用沿用既有的逐项容错行为。
-                    // 不看启用：卸载要清掉 CC Switch 自己部署的副本，否则停用的应用里会留下指向已删目录的链接
+                    // 不看启用：卸载要清掉 SwitchPlus 自己部署的副本，否则停用的应用里会留下指向已删目录的链接
                     for app in AppType::all() {
                         if matches!(
                             app,
@@ -1326,7 +1327,7 @@ impl SkillService {
                         ) {
                             continue;
                         }
-                        // 没勾选的应用里只清 CC Switch 放的，用户自己的同名 Skill 留着
+                        // 没勾选的应用里只清 SwitchPlus 放的，用户自己的同名 Skill 留着
                         if !skill.apps.is_enabled_for(&app)
                             && !Self::get_app_skills_dir(&app).is_ok_and(|dir| {
                                 Self::is_own_deployment(
@@ -1394,7 +1395,7 @@ impl SkillService {
             .is_ok_and(|directory| matches!(ssot_dir.join(directory).try_exists(), Ok(false)))
     }
 
-    /// 查「主副本在不在」用的 SSOT 目录。改过 CC Switch 配置目录又选了「稍后重启」时，
+    /// 查「主副本在不在」用的 SSOT 目录。改过 SwitchPlus 配置目录又选了「稍后重启」时，
     /// 路径已经指向新目录、数据库还开着旧目录里的那个，拿来对比会把正常的 Skill 全判成
     /// 缺失：这时返回 None，重启后再查。
     fn ssot_dir_matching_db(db: &Arc<Database>) -> Result<Option<PathBuf>> {
@@ -1412,7 +1413,7 @@ impl SkillService {
         Self::get_ssot_dir().map(Some)
     }
 
-    /// 列出「记录还在、主副本已经不在」的 Skill（用户在 CC Switch 之外删了文件，#2279）。
+    /// 列出「记录还在、主副本已经不在」的 Skill（用户在 SwitchPlus 之外删了文件，#2279）。
     /// 每条只查一次目录是否存在，不读内容。
     pub fn list_missing(db: &Arc<Database>) -> Result<Vec<String>> {
         let _state_guard = skill_state_read_guard();
@@ -1438,7 +1439,7 @@ impl SkillService {
         let Some(ssot_dir) = Self::ssot_dir_matching_db(db)? else {
             return Ok(Vec::new());
         };
-        // 不看启用：和卸载一样，要清掉 CC Switch 自己建的失效链接，停用的应用里也不留
+        // 不看启用：和卸载一样，要清掉 SwitchPlus 自己建的失效链接，停用的应用里也不留
         let app_dirs: Vec<(AppType, PathBuf)> = AppType::all()
             .filter(|app| !matches!(app, AppType::ClaudeDesktop))
             .filter_map(|app| Self::get_app_skills_dir(&app).ok().map(|dir| (app, dir)))
@@ -1576,7 +1577,7 @@ impl SkillService {
                     }
                 }
             }
-            // Omp 没有开关列，是否部署只看原生目录里有没有 CC Switch 的副本。
+            // Omp 没有开关列，是否部署只看原生目录里有没有 SwitchPlus 的副本。
             let omp_destination = Self::get_app_skills_dir(&AppType::Omp)?.join(&directory);
             if let Some(deployment) = Self::inspect_pi_skill_destination(
                 &src,
@@ -1775,7 +1776,7 @@ impl SkillService {
 
     /// 扫描未管理的 Skills
     ///
-    /// 扫描各应用目录，找出未被 CC Switch 管理的 Skills
+    /// 扫描各应用目录，找出未被 SwitchPlus 管理的 Skills
     pub fn scan_unmanaged(db: &Arc<Database>) -> Result<Vec<UnmanagedSkill>> {
         let _state_guard = skill_state_read_guard();
         let managed_skills = db.get_all_installed_skills()?;
@@ -1839,7 +1840,7 @@ impl SkillService {
 
     /// 从应用目录导入 Skills
     ///
-    /// 将未管理的 Skills 导入到 CC Switch 统一管理
+    /// 将未管理的 Skills 导入到 SwitchPlus 统一管理
     pub fn import_from_apps(
         db: &Arc<Database>,
         imports: Vec<ImportSkillSelection>,

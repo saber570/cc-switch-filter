@@ -395,7 +395,7 @@ async fn the_proxy_route_is_independent_of_the_direct_pointer() {
         .expect("enter again");
     assert_eq!(in_use(&state, &AppType::Claude).as_deref(), Some("b"));
 
-    // 退出 CC Switch 再启动：分离时写回直连，启动时按保存的路由接上。
+    // 退出 SwitchPlus 再启动：分离时写回直连，启动时按保存的路由接上。
     detach_all(&state).await;
     assert!(!mode(&AppType::Claude).attached);
     assert_eq!(settings()["env"]["ANTHROPIC_BASE_URL"], "https://a.example");
@@ -1261,7 +1261,7 @@ async fn codex_official_route_keeps_the_direct_session_bucket() {
 
 // ---------- Codex：只替换关键字段 ----------
 
-/// CC Switch 建的第三方卡（预设、表单、深链接都写成 custom）。
+/// SwitchPlus 建的第三方卡（预设、表单、深链接都写成 switchplus）。
 fn codex_row(id: &str, url: &str, extra: &str) -> Provider {
     Provider::with_id(
         id.to_string(),
@@ -1269,7 +1269,7 @@ fn codex_row(id: &str, url: &str, extra: &str) -> Provider {
         json!({
             "auth": { "OPENAI_API_KEY": format!("sk-{id}") },
             "config": format!(
-                "model_provider = \"custom\"\nmodel = \"gpt-{id}\"\n{extra}\n[model_providers.custom]\nname = \"{id}\"\nbase_url = \"{url}\"\nwire_api = \"responses\"\n"
+                "model_provider = \"switchplus\"\nmodel = \"gpt-{id}\"\n{extra}\n[model_providers.switchplus]\nname = \"{id}\"\nbase_url = \"{url}\"\nwire_api = \"responses\"\n"
             ),
         }),
         None,
@@ -1315,7 +1315,7 @@ fn codex_doc() -> toml::Table {
     toml::from_str(&codex_text()).unwrap()
 }
 
-/// CC Switch 写进 live 的目录指针，按当前配置目录现算：本机目录是绝对路径，
+/// SwitchPlus 写进 live 的目录指针，按当前配置目录现算：本机目录是绝对路径，
 /// `\\wsl.localhost\...` 这类 UNC 目录是裸文件名（WSL2 夜测的 HOME 就在那里）。
 fn ours_catalog_pointer() -> String {
     crate::live::project::codex::catalog_pointer_value(&crate::codex_config::get_codex_config_dir())
@@ -1518,7 +1518,7 @@ async fn codex_direct_switch_replaces_only_key_fields_and_round_trips() {
 }
 
 /// 行里自己指定的模型目录指针跟着这一家走：切走时删掉，切到生成了目录的那家就换成
-/// CC Switch 自己的指针；代理契约带进来的，退出代理时同样删掉。用户直接写进 live 的
+/// SwitchPlus 自己的指针；代理契约带进来的，退出代理时同样删掉。用户直接写进 live 的
 /// 指针一直留着。
 #[tokio::test]
 #[serial]
@@ -1563,7 +1563,7 @@ async fn codex_a_row_catalog_pointer_leaves_with_its_provider() {
     exit(&state, &AppType::Codex).await.expect("exit");
     assert_eq!(pointer(), None, "{}", codex_text());
 
-    // 指针是关键字段：手写进 live 的值不保留，有目录时换成 CC Switch 的，没有就删。
+    // 指针是关键字段：手写进 live 的值不保留，有目录时换成 SwitchPlus 的，没有就删。
     let with_user = format!("model_catalog_json = \"/work/mine.json\"\n{}", codex_text());
     fs::write(codex_config_path(), with_user).unwrap();
     ProviderService::switch(&state, AppType::Codex, "b").expect("to b");
@@ -1723,7 +1723,7 @@ experimental_bearer_token = "sk-legacy"
 
 [model_providers.deepseek]
 name = "deepseek"
-base_url = "http://127.0.0.1:15721/v1"
+base_url = "http://127.0.0.1:15731/v1"
 experimental_bearer_token = "SWITCHPLUS_PROXY_MANAGED"
 
 [model_providers.ollama_local]
@@ -1781,7 +1781,7 @@ base_url = "http://localhost:11434/v1"
         "the user's own table"
     );
 
-    // 再切回用户自己的 id：上一家的 custom 表改成休眠形态，不留它的真实 Key。
+    // 再切回用户自己的 id：上一家的 switchplus 表改成休眠形态，不留它的真实 Key。
     ProviderService::switch(&state, AppType::Codex, "default").expect("back to mine");
     let text = codex_text();
     let doc = codex_doc();
@@ -1816,8 +1816,7 @@ base_url = "http://localhost:11434/v1"
     a.settings_config["config"] = json!(a.settings_config["config"]
         .as_str()
         .unwrap()
-        .replace("model_provider = \"a\"", "model_provider = \"custom\"")
-        .replace("model_providers.a]", "model_providers.custom]"));
+        .replace("switchplus", "custom"));
     let state = state_with(AppType::Codex, &[a, b], "a").await;
 
     ProviderService::switch(&state, AppType::Codex, "b").expect("switch to b");
@@ -1825,7 +1824,7 @@ base_url = "http://localhost:11434/v1"
     let mut providers = codex_doc()["model_providers"].as_table().unwrap().clone();
     assert!(
         !providers.contains_key("custom"),
-        "old CC Switch table: {text}"
+        "old SwitchPlus table: {text}"
     );
     assert!(providers.contains_key("switchplus"), "active route: {text}");
     assert!(providers.contains_key("ollama_local"), "user table: {text}");
@@ -1859,8 +1858,7 @@ model_provider = "custom"
     a.settings_config["config"] = json!(a.settings_config["config"]
         .as_str()
         .unwrap()
-        .replace("model_provider = \"a\"", "model_provider = \"custom\"")
-        .replace("model_providers.a]", "model_providers.custom]"));
+        .replace("switchplus", "custom"));
     let state = state_with(AppType::Codex, &[a, b], "a").await;
 
     ProviderService::switch(&state, AppType::Codex, "b").expect("switch to b");
@@ -1979,7 +1977,7 @@ fn codex_login_file() -> Option<Value> {
         .map(|bytes| serde_json::from_slice(&bytes).unwrap())
 }
 
-/// 直连指针在第三方卡上：退出 CC Switch 的分离不暂存登录，重启接上后登录还在。Codex
+/// 直连指针在第三方卡上：退出 SwitchPlus 的分离不暂存登录，重启接上后登录还在。Codex
 /// 桌面版续会话要 ChatGPT 登录，分离吞掉它就得每次重启都重新登录（#8431）。
 #[tokio::test]
 #[serial]
@@ -3341,7 +3339,7 @@ async fn grok_switch_deletes_the_written_table_even_after_the_client_changed_the
     assert_eq!(grok_tables(), vec!["grok-4.5", "mine"]);
 }
 
-/// #7724：用户手写的 config.toml（这台设备没有 CC Switch 的写入记录，指针就在官方卡上）
+/// #7724：用户手写的 config.toml（这台设备没有 SwitchPlus 的写入记录，指针就在官方卡上）
 /// 切到官方不得清空文件。旧版 v3.20.4 会把官方行的空 config 整份写进 live；现在的边界
 /// 是：官方态激活只拿走 `models.default`，用户的表和其余内容原样保留。
 #[tokio::test]
@@ -4764,7 +4762,7 @@ async fn claude_desktop_route_mode_writes_the_gateway_and_keeps_the_server_runni
     exit(&state, &AppType::Claude).await.expect("exit");
     assert!(state.proxy_service.is_running().await);
 
-    // 退出 CC Switch 不分离 Desktop：它只在启动时读配置。
+    // 退出 SwitchPlus 不分离 Desktop：它只在启动时读配置。
     detach_all(&state).await;
     assert!(current::mode_state(&desktop).attached);
     assert!(desktop_profile()["inferenceGatewayBaseUrl"]
@@ -5529,7 +5527,7 @@ async fn check_codex_proxy_compaction_preference(name: &str, capability: Option<
             .unwrap()
             .parse::<toml_edit::DocumentMut>()
             .unwrap();
-        let provider = &mut config["model_providers"]["custom"];
+        let provider = &mut config["model_providers"]["switchplus"];
         provider["name"] = toml_edit::value(name);
         provider["http_headers"]["X-Upstream-Only"] = toml_edit::value("private");
         provider["capabilities"]["external_web_access"] = toml_edit::value(false);
@@ -6372,7 +6370,7 @@ async fn codex_route_view_reports_clients_stale_after_a_mode_switch() {
     assert_eq!(stale_clients_of(&state).await, None);
 }
 
-/// 路由那家自己管理模型目录时（行的指针指向别处），路由模式的视图同样不查：CC Switch 的
+/// 路由那家自己管理模型目录时（行的指针指向别处），路由模式的视图同样不查：SwitchPlus 的
 /// 目录不在线上，重启也看不到它。
 #[tokio::test]
 #[serial]
@@ -6447,7 +6445,7 @@ async fn codex_a_hand_written_catalog_pointer_gives_way_to_the_stack_catalog() {
     );
 }
 
-/// 提示上的「改用 CC Switch 的模型目录」：去掉路由那家行里的指针，契约带进 live 的那份
+/// 提示上的「改用 SwitchPlus 的模型目录」：去掉路由那家行里的指针，契约带进 live 的那份
 /// 跟着删掉，换上合并目录，不再提示。行里其余内容原样。
 #[tokio::test]
 #[serial]
@@ -6499,7 +6497,7 @@ async fn codex_adopting_the_catalog_drops_the_route_rows_own_pointer() {
 }
 
 /// 编辑器里的模型目录指针归这张卡：live 里手写的不显示、不收进行，保存当前卡时清掉；用户在
-/// 编辑器里写的外来指针存进行、随卡写入；指向 CC Switch 目录的指针不存（由写入方决定）。
+/// 编辑器里写的外来指针存进行、随卡写入；指向 SwitchPlus 目录的指针不存（由写入方决定）。
 #[tokio::test]
 #[serial]
 async fn codex_editor_catalog_pointer_belongs_to_the_card() {
@@ -6571,7 +6569,7 @@ async fn codex_editor_catalog_pointer_belongs_to_the_card() {
     assert!(!row_config("a").contains("model_catalog_json"));
     assert_eq!(pointer(), None, "{}", codex_text());
 
-    // 手写 CC Switch 自己的目录：a 没有模型映射，不生成目录，行里不存、live 里也不写。
+    // 手写 SwitchPlus 自己的目录：a 没有模型映射，不生成目录，行里不存、live 里也不写。
     let ours = crate::codex_config::get_codex_model_catalog_path()
         .display()
         .to_string();
@@ -7604,7 +7602,7 @@ fn install_codex(bundled: Option<&[(&str, i64)]>) -> FakeModels {
     )
 }
 
-/// CC Switch 启动后的第一次检查，升级 Codex 后的那次也一样。
+/// SwitchPlus 启动后的第一次检查，升级 Codex 后的那次也一样。
 async fn recheck_codex(state: &AppState) {
     official_models::reload_bundled().await;
     check_codex_official_models(state).await;
@@ -7667,7 +7665,7 @@ async fn codex_direct_catalog_follows_an_upgraded_codex() {
     );
     drop(fake);
 
-    // Codex 升级了：不用重启 CC Switch、不用重新切换，只换目录文件。
+    // Codex 升级了：不用重启 SwitchPlus、不用重新切换，只换目录文件。
     let _fake = install_codex(Some(NEW_CODEX));
     recheck_codex(&state).await;
     assert!(mirrors_official());
@@ -7753,7 +7751,7 @@ async fn codex_setting_changes_leave_a_disabled_codex_alone() {
     }
 }
 
-/// CC Switch 没开的时候 Codex 升级了：直连启动不写客户端文件，第一次检查补上。
+/// SwitchPlus 没开的时候 Codex 升级了：直连启动不写客户端文件，第一次检查补上。
 #[tokio::test]
 #[serial]
 async fn codex_direct_catalog_is_checked_after_startup() {
@@ -8152,9 +8150,9 @@ async fn codex_proxy_preserves_actor_authorization_for_client_tool_discovery() {
             .unwrap()
             .parse::<toml_edit::DocumentMut>()
             .unwrap();
-        config["model_providers"]["custom"]["http_headers"]["x-openai-actor-authorization"] =
+        config["model_providers"]["switchplus"]["http_headers"]["x-openai-actor-authorization"] =
             toml_edit::value("local-image-extension");
-        config["model_providers"]["custom"]["http_headers"]["X-Upstream-Only"] =
+        config["model_providers"]["switchplus"]["http_headers"]["X-Upstream-Only"] =
             toml_edit::value("private");
         relay.settings_config["config"] = json!(config.to_string());
         let state = state_with(AppType::Codex, &[relay], "relay").await;

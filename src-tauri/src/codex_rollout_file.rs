@@ -116,6 +116,73 @@ pub fn write_rollout(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
     Ok(())
 }
 
+/// A longer provider id cannot fit in the original field. Reserve the extra
+/// bytes with append semantics, then overwrite only the reserved prefix. An
+/// open Codex writer keeps its handle and any subsequent appends stay beyond
+/// that prefix. The caller backs up the original file before entering here.
+pub(crate) fn rewrite_in_place(
+    path: &Path,
+    original: &[u8],
+    rewritten: &[u8],
+) -> Result<bool, AppError> {
+    let io_err = |error| AppError::io(path, error);
+    let mut file = match File::options().read(true).write(true).open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Ok(false),
+        Err(error) => return Err(io_err(error)),
+    };
+    let before = file.metadata().map_err(io_err)?;
+    let changed = || {
+        AppError::Message(format!(
+            "Codex session file changed during migration: {}",
+            path.display()
+        ))
+    };
+    if before.len() != original.len() as u64 {
+        return Err(changed());
+    }
+    let growth = rewritten
+        .len()
+        .checked_sub(original.len())
+        .ok_or_else(changed)?;
+    let padding = vec![b' '; growth];
+    if growth > 0 {
+        let mut append = File::options().append(true).open(path).map_err(io_err)?;
+        append.write_all(&padding).map_err(io_err)?;
+    }
+
+    // An earlier concurrent append must not be overwritten. Leave harmless
+    // JSON whitespace behind if the file changed and retry on the next pass.
+    let mut buf = [0u8; 16384];
+    for chunk in original.chunks(buf.len()).chain(padding.chunks(buf.len())) {
+        file.read_exact(&mut buf[..chunk.len()]).map_err(io_err)?;
+        if &buf[..chunk.len()] != chunk {
+            return Err(changed());
+        }
+    }
+    let write_prefix = |file: &mut File, bytes: &[u8]| -> io::Result<()> {
+        file.seek(SeekFrom::Start(0))?;
+        file.write_all(bytes)?;
+        file.sync_data()
+    };
+    if let Err(error) = write_prefix(&mut file, rewritten) {
+        write_prefix(&mut file, original).map_err(io_err)?;
+        file.write_all(&padding).map_err(io_err)?;
+        return Err(io_err(error));
+    }
+    if file
+        .metadata()
+        .is_ok_and(|m| m.len() == rewritten.len() as u64)
+    {
+        if let Ok(modified) = before.modified() {
+            if let Err(error) = file.set_times(std::fs::FileTimes::new().set_modified(modified)) {
+                log::warn!("Failed to restore mtime of {}: {error}", path.display());
+            }
+        }
+    }
+    Ok(true)
+}
+
 /// 等长的原地改动：`offset` 处的 `current` 换成同样字节数的 `replacement`。
 pub struct InPlacePatch {
     pub offset: usize,

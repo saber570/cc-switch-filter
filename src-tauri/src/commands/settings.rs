@@ -306,7 +306,7 @@ pub async fn set_grok_desktop_usage_enabled(enabled: bool) -> Result<(), AppErro
         .map_err(|e| AppError::Message(e.to_string()))?
 }
 
-/// 正在用 CC Switch 管着的应用：在路由模式、有当前供应商，或者（累加式）添加过供应商。
+/// 正在用 SwitchPlus 管着的应用：在路由模式、有当前供应商，或者（累加式）添加过供应商。
 /// 教程默认勾选用：装在探测不到的地方（WSL、自定义路径）的也不能让用户一路点下去就停用了。
 #[tauri::command]
 pub async fn get_apps_in_use(
@@ -1297,7 +1297,7 @@ command = "own"
         assert!(notes.exists(), "启用后");
         assert!(
             !home.path().join(".codex/skills/bar").exists(),
-            "CC Switch 放的、已关掉的副本照常清理"
+            "SwitchPlus 放的、已关掉的副本照常清理"
         );
         // 以后切换供应商还会再同步一次
         SkillService::sync_to_app(&state.db, &AppType::Codex).unwrap();

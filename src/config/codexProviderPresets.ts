@@ -763,7 +763,7 @@ requires_openai_auth = true`,
   {
     name: "LAYSO AI",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 文档 docs.laysoai.com/en/tools/codex-provider：地址带 /v1、wire_api=responses。价格表给
@@ -780,8 +780,7 @@ requires_openai_auth = true`,
   {
     name: "ModelGo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 文档 modelgo.ai/docs/agents/codex：base_url 带 /v1、wire_api=responses；
@@ -1766,7 +1765,7 @@ requires_openai_auth = true`,
   {
     name: "DeepRouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     category: "aggregator",
     // Key 用 default / OpenAI / Codex 等 GPT 分组的（deeprouter.top/api/pricing，2026-12-25）
     auth: generateThirdPartyAuth(""),

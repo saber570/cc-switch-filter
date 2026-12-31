@@ -591,7 +591,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     name: "LAYSO AI",
     providerKey: "switchplus-layso-ai",
     websiteUrl: "https://layso.ai",
-    apiKeyUrl: "https://www.layso.ai/?aff=ccswitch",
+    apiKeyUrl: "https://www.layso.ai/",
     // Chat Completions 入口 /v1；GPT 各分组都有这两个 GPT 型号，DeepSeek 要 Key 选了它的分组或自动路由
     // （layso.ai/api/pricing，2026-12-26），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -610,8 +610,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     name: "ModelGo",
     providerKey: "switchplus-modelgo",
     websiteUrl: "https://modelgo.ai",
-    apiKeyUrl:
-      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    apiKeyUrl: "https://modelgo.ai/",
     // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
     // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
     settingsConfig: {
@@ -1418,7 +1417,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     name: "DeepRouter",
     providerKey: "switchplus-deeprouter",
     websiteUrl: "https://deeprouter.top",
-    apiKeyUrl: "https://deeprouter.top/?from=ccswitch",
+    apiKeyUrl: "https://deeprouter.top/",
     settingsConfig: {
       name: "DeepRouter",
       baseUrl: "https://deeprouter.top",
@@ -2202,7 +2201,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
   },
   {
     name: "Baseten",
-    // Pi 运行时内置了 baseten，用 switchplus- 前缀避免同名遮蔽内置定义
+    // Pi 运行时内置了 baseten，用 cc-switch- 前缀避免同名遮蔽内置定义
     providerKey: "switchplus-baseten",
     websiteUrl: "https://www.baseten.co",
     apiKeyUrl: "https://app.baseten.co/settings/api_keys",
@@ -2801,7 +2800,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
   },
   {
     name: "Hugging Face",
-    // Pi 运行时内置了 huggingface，用 switchplus- 前缀避免同名遮蔽内置定义
+    // Pi 运行时内置了 huggingface，用 cc-switch- 前缀避免同名遮蔽内置定义
     providerKey: "switchplus-hugging-face",
     websiteUrl: "https://huggingface.co/inference/models",
     apiKeyUrl:
@@ -3619,7 +3618,7 @@ export const piProviderPresets = piProviderPresetDefinitions.map(
 );
 
 /**
- * Pi 预设键带 `switchplus-`（兼容历史 `cc-switch-`），是为了不遮蔽 pi-ai 的内置供应商（`groq`、`mistral`…）。
+ * Pi 预设键带 `switchplus-`，是为了不遮蔽 pi-ai 的内置供应商（`groq`、`mistral`…）。
  * 自定义供应商和内置供应商不共用命名空间的客户端（MiniMax Code、Kimi Code、Qoder、
  * Copilot）用这个去掉前缀，选择器里显示得短一些；Oh My Pi、DSH 底层也是 pi-ai，保留前缀。
  */

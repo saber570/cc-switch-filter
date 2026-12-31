@@ -652,7 +652,7 @@ fn export_spec_normalizes_scope_and_default_file_name() {
     .unwrap();
     assert_eq!(
         spec.default_file_name(now),
-        "CC-Switch-Usage-20261201-20261207.xlsx"
+        "SwitchPlus-Usage-20261201-20261207.xlsx"
     );
 
     let all = UsageExportSpec::new(
@@ -671,7 +671,7 @@ fn export_spec_normalizes_scope_and_default_file_name() {
     assert_eq!(all.filters.end_date, None);
     assert_eq!(
         all.default_file_name(now),
-        "CC-Switch-Request-Logs-All-20261218.csv"
+        "SwitchPlus-Request-Logs-All-20261218.csv"
     );
 
     let zero_start = UsageExportSpec::new(
@@ -686,7 +686,7 @@ fn export_spec_normalizes_scope_and_default_file_name() {
     assert_eq!(zero_start.filters.start_date, None);
     assert_eq!(
         zero_start.default_file_name(now),
-        "CC-Switch-Usage-All-20261218.xlsx"
+        "SwitchPlus-Usage-All-20261218.xlsx"
     );
 
     assert!(UsageExportSpec::new("pdf", "filtered", None).is_err());
@@ -813,7 +813,7 @@ fn xlsx_workbook_has_all_sheets_and_typed_cells() {
     assert!(daily.contains(">Date<"));
 
     let info = &entries["xl/worksheets/sheet6.xml"];
-    assert!(info.contains("CC Switch"));
+    assert!(info.contains("SwitchPlus"));
     assert!(info.contains(env!("CARGO_PKG_VERSION")));
     assert!(info.contains("Coverage Notes"));
     assert!(info.contains("Status Code Notes"));
