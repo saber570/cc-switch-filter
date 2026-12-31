@@ -55,3 +55,27 @@
 用户随后要求在本机打包安装并提交推送，沿用 1.0.3，不单独升级产品版本号。
 交付前前端全量为 6,405 项通过、2 项失败，两项都来自葡萄牙语残留的已移除 updater 文案。
 删除该文案后，语言覆盖、一致性和后台通知相关 60 项复测通过；正式安装包重新构建。
+
+## Mac ARM64 打包与安装
+
+- 最终构建源码为 `0af476c5aacf12d54cc9734ce2081ca5b3c31ec5`，分支 `switchplus-personal`，
+  构建时工作区干净。后续发布记录提交仅修改文档，不改变安装包内的代码。
+- 最终前端全量复跑：438 个文件、6,407 项通过。后端库 6,590 项、集成 266 项、
+  身份测试 3 项通过，13 项按原配置忽略；类型、Knip、Clippy、格式及构建身份检查通过。
+- 使用统一入口 `corepack pnpm build` 在隔离 HOME 中完成 macOS ARM64 发布编译、
+  APP 封装和 DMG 生成。应用版本仍为 **1.0.3**，标识仍为 `com.chow.switchplus`。
+- DMG 为 `SwitchPlus_1.0.3_aarch64.dmg`，大小 28,867,425 字节，SHA256：
+  `310cb44bb01fb8547a3142eb3d5f003b400bf742c543f92c8fd5d01ab5b32184`。
+  本地交付目录为 `release/macos/0af476c5a/`，含构建信息、检查日志和安装报告。
+- `codesign --verify --deep --strict` 与 DMG 校验通过。安装直接取自该 DMG，
+  `/Applications/SwitchPlus.app` 的程序 SHA256 与镜像内一致：
+  `9058ab238adcd73e4fad913db341328febfc22caabd3ef955dd1ea0dda6afcca`。
+- 覆盖安装前备份旧应用、应用数据、独立 SQLite 快照及客户端配置，位于交付目录下的
+  `backup-before-install/`。旧应用保存为 ZIP，不在 Applications 里保留第二份应用；
+  SQLite 快照完整性检查通过。
+- 新版已启动，真实数据库 schema **31 → 32**，完整性检查通过。原 19 个供应商均保留，
+  启动时按已有逻辑补入本机 Antigravity 卡后共 20 个；MCP 6、Skills 6、提示词 1 均保留，
+  已有各应用代理端口 **15721** 均未改变。未调用真实模型作测试。
+
+安装包、备份和本地检查日志保持在 Git 忽略目录；代码推送目标为 `origin/switchplus-personal`，
+保留远端个人分支和上游的祖先关系。本次没有生成 Windows 包，Windows / Linux 实机未验证。
