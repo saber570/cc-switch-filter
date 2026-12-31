@@ -4187,10 +4187,6 @@
     "error": "Erro na verificação de {{providerName}}: {{error}}"
   },
   "backgroundTask": {
-    "updateCheckFailed": {
-      "title": "Não foi possível verificar atualizações do SwitchPlus",
-      "description": "Na inicialização, o SwitchPlus contata dl.ccswitch.io (com github.com como alternativa) para procurar uma nova versão, e desta vez falhou: {{detail}}. Nada mais é afetado; se sua rede ou firewall bloquear, você pode ignorar isto."
-    },
     "modelsDevSyncFailed": {
       "title": "Não foi possível sincronizar os preços dos modelos",
       "description": "O SwitchPlus busca periodicamente os preços dos modelos em {{source}} para calcular custos de uso, e desta vez falhou: {{detail}}. Nada mais é afetado."
